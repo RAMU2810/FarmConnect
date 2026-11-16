@@ -1,76 +1,92 @@
 
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { getApi } from "../src/api";
+
+const formatCurrency = (amount) => amount.toLocaleString("en-IN", {
+  maximumFractionDigits: 2
+});
 
 function FarmerDashboard() {
   const navigate = useNavigate();
+  const [dashboard, setDashboard] = useState(null);
+  const [dashboardError, setDashboardError] = useState("");
+  const [dashboardLoading, setDashboardLoading] = useState(true);
 
-  let farmerName = "Farmer";
+  useEffect(() => {
+    let active = true;
+    let requestInFlight = false;
+    const refreshDashboard = async () => {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      try {
+        const result = await getApi("/analytics/farmer-dashboard");
+        const data = result?.dashboard;
+        if (
+          !Number.isInteger(data?.totalProducts) ||
+          !Number.isInteger(data?.totalOrders) ||
+          !Number.isFinite(data?.totalEarnings) ||
+          !Number.isInteger(data?.totalCustomers) ||
+          !Number.isFinite(data?.weekTotal) ||
+          !Array.isArray(data?.weeklySales) ||
+          !Array.isArray(data?.productSummary) ||
+          !Array.isArray(data?.recentOrders)
+        ) {
+          throw new Error("The server returned invalid farmer dashboard data.");
+        }
+        if (active) {
+          setDashboard(data);
+          setDashboardError("");
+        }
+      } catch (error) {
+        if (active) {
+          setDashboard(null);
+          setDashboardError(error.message);
+        }
+      } finally {
+        requestInFlight = false;
+        if (active) setDashboardLoading(false);
+      }
+    };
 
-  try {
-    const user = JSON.parse(localStorage.getItem("currentUser") || "{}");
-    farmerName = user.name || "Farmer";
-  } catch {
-    farmerName = "Farmer";
-  }
+    refreshDashboard();
+    const intervalId = window.setInterval(refreshDashboard, 10000);
+    window.addEventListener("focus", refreshDashboard);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshDashboard);
+    };
+  }, []);
 
-  const orders = [
-    {
-      id: "#FC1001",
-      product: "Fresh Tomatoes",
-      customer: "Rahul Kumar",
-      date: "10 Nov 2026",
-      amount: "₹1,500",
-      status: "Delivered"
-    },
-    {
-      id: "#FC1002",
-      product: "Organic Rice",
-      customer: "Priya Sharma",
-      date: "09 Nov 2026",
-      amount: "₹2,800",
-      status: "Processing"
-    },
-    {
-      id: "#FC1003",
-      product: "Fresh Onions",
-      customer: "Arun Reddy",
-      date: "08 Nov 2026",
-      amount: "₹950",
-      status: "Pending"
+  const farmerName = (() => {
+    try {
+      const user = JSON.parse(localStorage.getItem("currentUser") || "{}");
+      return user.name || "Farmer";
+    } catch {
+      return "Farmer";
     }
-  ];
+  })();
+
+  const dashboardValue = (value) => {
+    if (dashboardLoading) return "...";
+    if (dashboardError) return "—";
+    return value ?? "—";
+  };
+  const weeklySales = dashboard?.weeklySales || [];
+  const productSummary = dashboard?.productSummary || [];
+  const maximumDailySales = Math.max(0, ...weeklySales.map((day) => day.amount));
+  const maximumProductListings = Math.max(
+    0,
+    ...productSummary.map((product) => product.listings)
+  );
 
   return (
     <div className="dashboard-content">
 
       {/* Top Bar */}
       <header className="farmer-topbar">
-        <div>
-          <h2>Dashboard</h2>
-          <p>Welcome back! Here's what's happening with your farm.</p>
-        </div>
-
-        <div className="farmer-top-actions">
-          <button
-            className="notification-button"
-            aria-label="Notifications"
-            title="Notifications"
-          >
-            ♧
-            <span></span>
-          </button>
-
-          <div className="farmer-user">
-            <div className="farmer-avatar">
-              {farmerName.charAt(0).toUpperCase()}
-            </div>
-
-            <div>
-              <h4>{farmerName}</h4>
-              <p>Farmer Account</p>
-            </div>
-          </div>
-        </div>
+        <p>Welcome back! Here's what's happening with your farm.</p>
       </header>
 
       {/* Welcome Banner */}
@@ -96,43 +112,50 @@ function FarmerDashboard() {
         <div className="welcome-illustration">🌾</div>
       </section>
 
+      {dashboardError && (
+        <p className="farmer-dashboard-error" role="alert">{dashboardError}</p>
+      )}
+
       {/* Statistics */}
-      <section className="farmer-statistics">
-
-        <div className="farmer-stat">
-          <div className="stat-top">
-            <span>Total Products</span>
-            <div className="stat-icon green">🌾</div>
+      <section className="dashboard-stat-grid">
+        <div className="dashboard-stat-card">
+          <div className="dashboard-stat-card-heading">
+            <span className="dashboard-stat-label">Total Products</span>
+            <span className="dashboard-stat-icon" aria-hidden="true">🌾</span>
           </div>
-          <h2>25</h2>
-          <p><strong>+5</strong> added this month</p>
+          <h2 className="dashboard-stat-value">{dashboardValue(dashboard?.totalProducts)}</h2>
+          <p className="dashboard-stat-description">Products listed by you</p>
         </div>
 
-        <div className="farmer-stat">
-          <div className="stat-top">
-            <span>Total Orders</span>
-            <div className="stat-icon blue">📦</div>
+        <div className="dashboard-stat-card">
+          <div className="dashboard-stat-card-heading">
+            <span className="dashboard-stat-label">Total Orders</span>
+            <span className="dashboard-stat-icon" aria-hidden="true">📦</span>
           </div>
-          <h2>48</h2>
-          <p><strong>+12%</strong> compared to last month</p>
+          <h2 className="dashboard-stat-value">{dashboardValue(dashboard?.totalOrders)}</h2>
+          <p className="dashboard-stat-description">Orders for your products</p>
         </div>
 
-        <div className="farmer-stat">
-          <div className="stat-top">
-            <span>Total Earnings</span>
-            <div className="stat-icon orange">₹</div>
+        <div className="dashboard-stat-card">
+          <div className="dashboard-stat-card-heading">
+            <span className="dashboard-stat-label">Total Earnings</span>
+            <span className="dashboard-stat-icon" aria-hidden="true">₹</span>
           </div>
-          <h2>₹32,500</h2>
-          <p><strong>+8%</strong> compared to last month</p>
+          <h2 className="dashboard-stat-value">
+            {dashboardValue(
+              dashboard ? `₹${formatCurrency(dashboard.totalEarnings)}` : null
+            )}
+          </h2>
+          <p className="dashboard-stat-description">Value of non-cancelled orders</p>
         </div>
 
-        <div className="farmer-stat">
-          <div className="stat-top">
-            <span>Total Customers</span>
-            <div className="stat-icon purple">👥</div>
+        <div className="dashboard-stat-card">
+          <div className="dashboard-stat-card-heading">
+            <span className="dashboard-stat-label">Total Customers</span>
+            <span className="dashboard-stat-icon" aria-hidden="true">👥</span>
           </div>
-          <h2>36</h2>
-          <p><strong>+4</strong> new customers this month</p>
+          <h2 className="dashboard-stat-value">{dashboardValue(dashboard?.totalCustomers)}</h2>
+          <p className="dashboard-stat-description">Customers who have ordered</p>
         </div>
 
       </section>
@@ -146,35 +169,34 @@ function FarmerDashboard() {
           <div className="panel-heading">
             <div>
               <h3>Sales Overview</h3>
-              <p>Your sales performance this week</p>
+              <p>Non-cancelled order value this week</p>
             </div>
 
             <span className="period-label">This Week</span>
           </div>
 
           <div className="sales-total">
-            <h2>₹12,800</h2>
-            <span>↑ 12.5%</span>
+            <h2>
+              {dashboardValue(
+                dashboard ? `₹${formatCurrency(dashboard.weekTotal)}` : null
+              )}
+            </h2>
           </div>
 
           <div className="sales-chart">
-            {[
-              { day: "Mon", height: "45%" },
-              { day: "Tue", height: "65%" },
-              { day: "Wed", height: "50%" },
-              { day: "Thu", height: "85%" },
-              { day: "Fri", height: "60%" },
-              { day: "Sat", height: "100%" },
-              { day: "Sun", height: "75%" }
-            ].map((item) => (
-              <div className="chart-column" key={item.day}>
+            {weeklySales.map((day) => (
+              <div className="chart-column" key={day.date}>
                 <div className="chart-bar-area">
-                  <div
-                    className="chart-bar"
-                    style={{ height: item.height }}
-                  ></div>
+                  {day.amount > 0 && (
+                    <div
+                      className="chart-bar"
+                      style={{
+                        height: `${(day.amount / maximumDailySales) * 100}%`
+                      }}
+                    ></div>
+                  )}
                 </div>
-                <span>{item.day}</span>
+                <span>{day.day}</span>
               </div>
             ))}
           </div>
@@ -197,50 +219,32 @@ function FarmerDashboard() {
             </button>
           </div>
 
-          <div className="product-summary-row">
-            <div className="product-summary-icon">🍅</div>
+          {dashboardLoading ? (
+            <p>Loading products...</p>
+          ) : dashboardError ? null : productSummary.length === 0 ? (
+            <p>No products listed yet.</p>
+          ) : productSummary.map((product) => (
+            <div className="product-summary-row" key={product.name}>
+              <div className="product-summary-icon">🌱</div>
 
-            <div className="product-summary-info">
-              <div>
-                <strong>Tomatoes</strong>
-                <span>12 products</span>
-              </div>
+              <div className="product-summary-info">
+                <div>
+                  <strong>{product.name}</strong>
+                  <span>
+                    {product.listings} {product.listings === 1 ? "listing" : "listings"}
+                  </span>
+                </div>
 
-              <div className="summary-progress">
-                <div style={{ width: "75%" }}></div>
-              </div>
-            </div>
-          </div>
-
-          <div className="product-summary-row">
-            <div className="product-summary-icon">🌾</div>
-
-            <div className="product-summary-info">
-              <div>
-                <strong>Rice</strong>
-                <span>8 products</span>
-              </div>
-
-              <div className="summary-progress">
-                <div style={{ width: "55%" }}></div>
+                <div className="summary-progress">
+                  <div
+                    style={{
+                      width: `${(product.listings / maximumProductListings) * 100}%`
+                    }}
+                  ></div>
+                </div>
               </div>
             </div>
-          </div>
-
-          <div className="product-summary-row">
-            <div className="product-summary-icon">🧅</div>
-
-            <div className="product-summary-info">
-              <div>
-                <strong>Onions</strong>
-                <span>5 products</span>
-              </div>
-
-              <div className="summary-progress">
-                <div style={{ width: "35%" }}></div>
-              </div>
-            </div>
-          </div>
+          ))}
 
         </div>
       </section>
@@ -277,13 +281,23 @@ function FarmerDashboard() {
             </thead>
 
             <tbody>
-              {orders.map((order) => (
+              {dashboardLoading ? (
+                <tr><td colSpan="6">Loading recent orders...</td></tr>
+              ) : dashboardError ? (
+                <tr><td colSpan="6">Recent orders are unavailable.</td></tr>
+              ) : dashboard.recentOrders.length === 0 ? (
+                <tr><td colSpan="6">No orders yet.</td></tr>
+              ) : dashboard.recentOrders.map((order) => (
                 <tr key={order.id}>
-                  <td>{order.id}</td>
-                  <td>{order.product}</td>
-                  <td>{order.customer}</td>
-                  <td>{order.date}</td>
-                  <td><strong>{order.amount}</strong></td>
+                  <td>#{order.orderNumber || order.id}</td>
+                  <td>{order.productName}</td>
+                  <td>{order.customerName}</td>
+                  <td>{new Date(order.createdAt).toLocaleDateString("en-IN", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric"
+                  })}</td>
+                  <td><strong>₹{formatCurrency(order.totalPrice)}</strong></td>
 
                   <td>
                     <span

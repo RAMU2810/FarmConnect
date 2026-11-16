@@ -1,64 +1,51 @@
 import { useEffect, useState } from "react";
+import { deleteApi, getApi } from "../src/api";
 import "./worker.css";
 
 function MyTasks() {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState("");
-
-  const fetchTasks = async () => {
-    try {
-      const response = await fetch(
-        "http://localhost:5000/api/workers/tasks",
-        { credentials: "include" }
-      );
-
-      if (!response.ok) {
-        throw new Error("Unable to fetch tasks");
-      }
-
-      const data = await response.json();
-      setTasks(data);
-    } catch (error) {
-      console.error(error);
-      setMessage("Unable to load your tasks.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [notice, setNotice] = useState(null);
+  const [deletingTask, setDeletingTask] = useState("");
 
   useEffect(() => {
-    fetchTasks();
+    let active = true;
+    getApi("/jobs/my-applications")
+      .then((result) => {
+        if (!Array.isArray(result.data?.applications)) {
+          throw new Error("The server returned an invalid assigned jobs list.");
+        }
+        if (active) setTasks(result.data.applications);
+      })
+      .catch((error) => {
+        if (active) setNotice({ type: "error", message: error.message });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const updateStatus = async (taskId, status) => {
+  const deleteApplication = async (task) => {
+    const applicationId = task.application.id;
+    if (!window.confirm(`Delete your application for "${task.job.title}"? This will withdraw it from the farmer's application list.`)) {
+      return;
+    }
+
+    setDeletingTask(applicationId);
+    setNotice(null);
     try {
-      const response = await fetch(
-        `http://localhost:5000/api/workers/tasks/${taskId}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ status })
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error("Unable to update task");
-      }
-
-      setTasks(previousTasks =>
-        previousTasks.map(task =>
-          (task.id || task._id) === taskId
-            ? { ...task, status }
-            : task
-        )
-      );
-
-      setMessage("Task status updated successfully!");
+      await deleteApi(`/jobs/${task.job.id}/applications/${applicationId}`);
+      setTasks((currentTasks) => currentTasks.filter(
+        (entry) => entry.application.id !== applicationId
+      ));
+      setNotice({ type: "success", message: "Application withdrawn successfully." });
     } catch (error) {
-      console.error(error);
-      setMessage("Unable to update task status.");
+      setNotice({ type: "error", message: error.message });
+    } finally {
+      setDeletingTask("");
     }
   };
 
@@ -66,47 +53,60 @@ function MyTasks() {
     <div className="worker-page">
       <h1>My Tasks</h1>
       <p className="worker-subtitle">
-        View your assigned farming tasks and update their progress.
+        Track your job applications and assigned work.
       </p>
 
-      {message && <p className="worker-message">{message}</p>}
+      {notice && (
+        <p className={`worker-message ${notice.type}`} role={notice.type === "error" ? "alert" : "status"}>
+          {notice.message}
+        </p>
+      )}
 
       {loading ? (
-        <p>Loading tasks...</p>
+        <p>Loading your tasks...</p>
       ) : tasks.length === 0 ? (
-        <p className="worker-empty">No tasks assigned yet.</p>
+        <p className="worker-empty">You have not applied for any jobs yet.</p>
       ) : (
         <div className="worker-task-list">
-          {tasks.map(task => (
-            <div className="worker-task-card" key={task.id || task._id}>
-              <div>
-                <h3>{task.title || task.taskName}</h3>
-                <p><strong>Farmer:</strong> {task.farmerName || "Farmer"}</p>
-                <p><strong>Location:</strong> {task.location || "Not specified"}</p>
-                <p><strong>Description:</strong> {task.description || "No description"}</p>
-                <p><strong>Due Date:</strong> {task.dueDate || "Not specified"}</p>
-              </div>
+          {tasks.map((task) => {
+            const { job, application } = task;
+            return (
+              <article className="worker-task-card" key={application.id}>
+                <div>
+                  <span className="worker-job-category">{job.category}</span>
+                  <h3>{job.title}</h3>
+                  <p><strong>Farmer:</strong> {job.farmerName}</p>
+                  <p><strong>Location:</strong> {job.location}</p>
+                  <p><strong>Salary:</strong> ₹{job.salaryPerDay.toLocaleString("en-IN")} / day</p>
+                  <p><strong>Duration:</strong> {job.duration}</p>
+                  <p><strong>Start date:</strong> {new Date(`${job.startDate}T00:00:00`).toLocaleDateString("en-IN")}</p>
+                  <p><strong>Description:</strong> {job.description}</p>
+                </div>
 
-              <div className="worker-task-update">
-                <label>Task Status</label>
-
-                <select
-                  value={task.status || "Pending"}
-                  onChange={e =>
-                    updateStatus(task.id || task._id, e.target.value)
-                  }
-                >
-                  <option value="Pending">Pending</option>
-                  <option value="In Progress">In Progress</option>
-                  <option value="Completed">Completed</option>
-                </select>
-
-                <span className={`task-status ${(task.status || "Pending").toLowerCase().replace(" ", "-")}`}>
-                  {task.status || "Pending"}
-                </span>
-              </div>
-            </div>
-          ))}
+                <div className="worker-task-update">
+                  {["Pending", "Rejected"].includes(application.status) && (
+                    <>
+                      <span className="worker-application-status-label">Application Status</span>
+                      <span className={`task-status ${application.status.toLowerCase()}`}>
+                        {application.status}
+                      </span>
+                    </>
+                  )}
+                  <p className="worker-applied-date">
+                    Applied {new Date(application.appliedAt).toLocaleDateString("en-IN")}
+                  </p>
+                  <button
+                    type="button"
+                    className="worker-delete-application"
+                    disabled={deletingTask !== ""}
+                    onClick={() => deleteApplication(task)}
+                  >
+                    {deletingTask === application.id ? "Deleting..." : "Delete"}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
     </div>

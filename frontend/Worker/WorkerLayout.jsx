@@ -1,10 +1,14 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import ProfileDropdown from "../components/ProfileDropdown";
+import NotificationBell from "../components/NotificationBell";
 import "./worker.css";
 
 function WorkerLayout() {
   const navigate = useNavigate();
 
   const handleLogout = () => {
+    localStorage.removeItem("currentUser");
+    localStorage.removeItem("authToken");
     navigate("/login");
   };
 
@@ -29,6 +33,10 @@ function WorkerLayout() {
       <main className="worker-main">
         <header className="worker-header">
           <h2>Worker Dashboard</h2>
+          <div className="dashboard-header-actions">
+            <NotificationBell />
+            <ProfileDropdown profilePath="/worker/profile" onLogout={handleLogout} />
+          </div>
         </header>
 
         <div className="worker-content">

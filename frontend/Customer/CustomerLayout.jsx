@@ -1,6 +1,8 @@
 
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
+import ProfileDropdown from "../components/ProfileDropdown";
+import NotificationBell from "../components/NotificationBell";
 import "./customer.css";
 
 function CustomerLayout() {
@@ -18,6 +20,7 @@ function CustomerLayout() {
 
   const handleLogout = () => {
     localStorage.removeItem("currentUser");
+    localStorage.removeItem("authToken");
     navigate("/login");
   };
 
@@ -65,6 +68,10 @@ function CustomerLayout() {
       <main className="customer-main">
         <header className="customer-header">
           <h2>Customer Dashboard</h2>
+          <div className="dashboard-header-actions">
+            <NotificationBell />
+            <ProfileDropdown profilePath="/customer/profile" onLogout={handleLogout} />
+          </div>
         </header>
 
         <section className="customer-content">

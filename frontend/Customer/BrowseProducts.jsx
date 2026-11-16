@@ -1,26 +1,33 @@
 
 import { useEffect, useState } from "react";
+import { getApi, postApi, resolveImageUrl } from "../src/api";
 import "./customer.css";
+
+const fromProduce = (item) => ({
+  ...item,
+  name: item.produceName,
+  price: item.expectedPrice,
+  image: resolveImageUrl(item.imageUrl)
+});
 
 function BrowseProducts() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [addingProductId, setAddingProductId] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
 
   useEffect(() => {
     const fetchProducts = async () => {
       try {
-        const response = await fetch("http://localhost:5000/api/products");
-
-        if (!response.ok) {
-          throw new Error("Unable to fetch products");
+        const data = await getApi("/produce");
+        if (!Array.isArray(data.produce)) {
+          throw new Error("The server returned an invalid product list.");
         }
-
-        const data = await response.json();
-        setProducts(data);
-      } catch (error) {
-        console.error("Error fetching products:", error);
+        setProducts(data.produce.map(fromProduce));
+      } catch (requestError) {
+        setError(requestError.message);
       } finally {
         setLoading(false);
       }
@@ -30,26 +37,14 @@ function BrowseProducts() {
   }, []);
 
   const addToCart = async (product) => {
+    setAddingProductId(product.id);
     try {
-      const response = await fetch("http://localhost:5000/api/cart", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          productId: product.id,
-          quantity: 1
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error("Unable to add product");
-      }
-
+      await postApi("/cart", { productId: product.id, quantity: 1 });
       alert("Product added to cart successfully!");
-    } catch (error) {
-      console.error(error);
-      alert("Unable to add product. Please try again.");
+    } catch (requestError) {
+      alert(requestError.message);
+    } finally {
+      setAddingProductId("");
     }
   };
 
@@ -105,6 +100,11 @@ function BrowseProducts() {
 
       {loading ? (
         <p className="browse-message">Loading products...</p>
+      ) : error ? (
+        <div className="no-products">
+          <h2>Unable to load products</h2>
+          <p>{error}</p>
+        </div>
       ) : (
         <div className="browse-product-grid">
 
@@ -147,9 +147,11 @@ function BrowseProducts() {
 
                     <button
                       onClick={() => addToCart(product)}
-                      disabled={Number(product.quantity) <= 0}
+                      disabled={Number(product.quantity) <= 0 || addingProductId === product.id}
                     >
-                      {Number(product.quantity) <= 0
+                      {addingProductId === product.id
+                        ? "Adding..."
+                        : Number(product.quantity) <= 0
                         ? "Out of Stock"
                         : "Add to Cart"}
                     </button>

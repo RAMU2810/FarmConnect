@@ -1,36 +1,38 @@
 
-* {
-  box-sizing: border-box;
-}
+/* =========================
+   FARMER LAYOUT
+========================= */
 
 .farmer-layout {
   display: flex;
+  width: 100%;
   min-height: 100vh;
+  overflow-x: clip;
   background: #f5f8f4;
   color: #263b2b;
-  font-family: Arial, sans-serif;
+  font-family: "Segoe UI", Arial, sans-serif;
 }
 
 .farmer-sidebar {
   width: 245px;
+  flex: 0 0 245px;
   min-height: 100vh;
   padding: 25px 16px;
   background: #174d2b;
   color: white;
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
 }
 
 .farmer-sidebar h2 {
   font-size: 21px;
-  margin: 0 0 35px;
+  margin: 0 0 25px;
 }
 
-.sidebar-label {
-  color: #b8d3bd;
-  font-size: 12px;
-  margin: 0 10px 12px;
+.farmer-sidebar p {
+  color: #d6e9d9;
+  font-size: 13px;
+  margin-bottom: 25px;
 }
 
 .farmer-sidebar a {
@@ -41,14 +43,14 @@
   border-radius: 7px;
   margin-bottom: 8px;
   font-size: 14px;
+  transition: 0.3s;
 }
 
-.farmer-sidebar a:hover,
-.farmer-sidebar a.active {
+.farmer-sidebar a:hover {
   background: #347747;
 }
 
-.logout-btn {
+.logout-button {
   margin-top: auto;
   padding: 13px;
   border: none;
@@ -59,44 +61,63 @@
   cursor: pointer;
 }
 
+.logout-button:hover {
+  background: #d2e8d5;
+}
+
 .farmer-main {
   flex: 1;
   min-width: 0;
 }
 
-.farmer-header {
+.farmer-main > .farmer-header {
+  padding: 20px 30px;
   background: white;
-  min-height: 70px;
-  padding: 18px 30px;
+  color: #166534;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  box-shadow: 0 2px 8px #0000000c;
-  gap: 15px;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  box-shadow: 0 2px 8px #00000010;
 }
 
-.farmer-header h3 {
+.farmer-main > .farmer-header h2 {
+  color: #166534;
+  font-size: 21px;
   margin: 0;
 }
 
-.farmer-header span {
-  font-size: 14px;
+.farmer-content {
+  padding: 25px 30px;
+  min-width: 0;
 }
 
-.farmer-content {
-  padding: 30px;
+/* =========================
+   COMMON FARMER PAGES
+========================= */
+
+.farmer-page {
+  width: 100%;
+  min-width: 0;
 }
 
 .farmer-page h2 {
   margin: 0 0 8px;
   color: #174d2b;
+  font-size: 25px;
 }
 
 .page-description {
   color: #718071;
   margin: 0 0 25px;
   font-size: 14px;
+  line-height: 1.6;
 }
+
+/* =========================
+   FARMER FORMS
+========================= */
 
 .farmer-form {
   background: white;
@@ -110,6 +131,7 @@
   display: block;
   font-size: 14px;
   font-weight: 600;
+  color: #344b38;
   margin: 17px 0 7px;
 }
 
@@ -122,6 +144,7 @@
   border-radius: 7px;
   font-size: 14px;
   background: white;
+  color: #263b2b;
   outline: none;
 }
 
@@ -129,6 +152,11 @@
 .farmer-form select:focus,
 .farmer-form textarea:focus {
   border-color: #36834b;
+  box-shadow: 0 0 0 3px #36834b12;
+}
+
+.farmer-form textarea {
+  resize: vertical;
 }
 
 .quantity-row {
@@ -138,24 +166,37 @@
 
 .quantity-row input {
   flex: 1;
+  min-width: 0;
 }
 
 .quantity-row select {
   width: 125px;
 }
 
-.primary-btn {
+/* =========================
+   FARMER BUTTONS
+========================= */
+
+.farmer-page .primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: #24743b;
   color: white;
   border: none;
   border-radius: 7px;
   padding: 12px 18px;
+  min-height: 43px;
+  width: auto;
+  height: auto;
   margin-top: 20px;
-  cursor: pointer;
+  font-size: 14px;
   font-weight: 600;
+  cursor: pointer;
+  transition: 0.3s;
 }
 
-.primary-btn:hover {
+.farmer-page .primary-btn:hover {
   background: #185c2c;
 }
 
@@ -167,6 +208,10 @@
   border-radius: 8px;
   margin-top: 15px;
 }
+
+/* =========================
+   PAGE HEADING
+========================= */
 
 .page-heading {
   display: flex;
@@ -180,6 +225,10 @@
   margin: 0;
 }
 
+/* =========================
+   MY PRODUCTS
+========================= */
+
 .product-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
@@ -191,6 +240,7 @@
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 3px 12px #0000000b;
+  border: 1px solid #edf1ec;
 }
 
 .product-card > img,
@@ -213,12 +263,15 @@
 
 .product-card-content h3 {
   margin: 10px 0;
+  color: #174d2b;
+  font-size: 18px;
 }
 
 .product-card-content p {
   font-size: 13px;
   color: #657366;
-  line-height: 1.5;
+  line-height: 1.6;
+  margin: 8px 0;
 }
 
 .category-tag {
@@ -242,10 +295,12 @@
 .edit-btn,
 .delete-btn {
   flex: 1;
-  padding: 9px;
+  padding: 10px;
   border: none;
   border-radius: 6px;
   cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
 }
 
 .edit-btn {
@@ -253,9 +308,17 @@
   color: #17612c;
 }
 
+.edit-btn:hover {
+  background: #cfe7d3;
+}
+
 .delete-btn {
   background: #ffe9e7;
   color: #c0392b;
+}
+
+.delete-btn:hover {
+  background: #ffd5d1;
 }
 
 .empty-state {
@@ -265,6 +328,10 @@
   border-radius: 12px;
   color: #687568;
 }
+
+/* =========================
+   ORDERS
+========================= */
 
 .order-stats {
   display: grid;
@@ -321,7 +388,18 @@
   padding: 8px;
   border: 1px solid #cbd8ca;
   border-radius: 6px;
+  background: white;
 }
+
+.orders-error {
+  color: #b42318;
+  font-size: 14px;
+  margin: 15px 0;
+}
+
+/* =========================
+   PROFILE
+========================= */
 
 .profile-message {
   color: #24743b;
@@ -329,13 +407,470 @@
   margin-top: 15px;
 }
 
-@media (max-width: 900px) {
-  .farmer-sidebar {
-    width: 200px;
-  }
+.profile-message.error {
+  color: #b42318;
+}
 
-  .farmer-content {
-    padding: 20px;
+/* =========================
+   FARMER DASHBOARD
+========================= */
+
+.dashboard-content {
+  width: 100%;
+  min-width: 0;
+}
+
+.farmer-topbar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  margin-bottom: 25px;
+}
+
+.farmer-topbar p {
+  color: #718071;
+  font-size: 13px;
+  margin: 0;
+}
+
+/* Welcome banner */
+
+.farmer-welcome-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 30px;
+  border-radius: 15px;
+  background: linear-gradient(120deg, #145c32, #27834a);
+  color: white;
+  margin-bottom: 25px;
+  overflow: hidden;
+}
+
+.welcome-label {
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: #ccebd2;
+  font-weight: 700;
+}
+
+.farmer-welcome-banner h1 {
+  font-size: 27px;
+  margin: 12px 0;
+}
+
+.farmer-welcome-banner p {
+  max-width: 560px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #e2f2e6;
+}
+
+.welcome-add-button {
+  background: white;
+  color: #17612c;
+  border: none;
+  border-radius: 7px;
+  padding: 11px 17px;
+  margin-top: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.welcome-add-button:hover {
+  background: #e8f5eb;
+}
+
+.welcome-illustration {
+  font-size: 85px;
+  padding: 10px 30px;
+}
+
+/* Statistics */
+
+.farmer-dashboard-error {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #fff0ef;
+  color: #b42318;
+  font-size: 13px;
+}
+
+/* Dashboard grid */
+
+.farmer-dashboard-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 20px;
+  margin-bottom: 25px;
+}
+
+.farmer-panel {
+  background: white;
+  border-radius: 12px;
+  padding: 22px;
+  box-shadow: 0 2px 10px #00000008;
+  border: 1px solid #edf1ec;
+  min-width: 0;
+}
+
+.farmer-equipment-panel {
+  margin-bottom: 25px;
+}
+
+.farmer-equipment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+}
+
+.farmer-equipment-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #edf1ec;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.farmer-equipment-image {
+  display: block;
+  width: 100%;
+  height: 175px;
+  object-fit: cover;
+  background: #edf6ee;
+}
+
+.farmer-equipment-placeholder {
+  display: grid;
+  place-items: center;
+  font-size: 42px;
+}
+
+.farmer-equipment-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 14px;
+}
+
+.farmer-equipment-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.farmer-equipment-actions > button {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  margin-top: 0;
+}
+
+.farmer-equipment-delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: #dc2626;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.farmer-equipment-delete:hover {
+  background: #b91c1c;
+}
+
+.farmer-equipment-action-message {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 7px;
+}
+
+.farmer-equipment-action-message.success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.farmer-equipment-action-message.error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.farmer-equipment-info h4 {
+  margin-bottom: 10px;
+  color: #174d2b;
+  font-size: 15px;
+}
+
+.farmer-equipment-info p {
+  margin-top: 6px;
+  color: #647568;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.farmer-equipment-availability {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.farmer-equipment-availability.available {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.farmer-equipment-availability.booked {
+  background: #b2beb5;
+  color: #36454f;
+}
+
+.panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.panel-heading h3 {
+  color: #174d2b;
+  font-size: 17px;
+}
+
+.panel-heading p {
+  color: #829084;
+  font-size: 12px;
+  margin-top: 5px;
+}
+
+.period-label {
+  background: #edf6ee;
+  color: #24743b;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.sales-total {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sales-total h2 {
+  color: #174d2b;
+  font-size: 27px;
+}
+
+.sales-total span {
+  color: #168344;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sales-chart {
+  height: 170px;
+  display: flex;
+  justify-content: space-around;
+  align-items: stretch;
+  gap: 12px;
+  margin-top: 20px;
+  border-bottom: 1px solid #e5ece4;
+}
+
+.chart-column {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.chart-bar-area {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.chart-bar {
+  width: 65%;
+  max-width: 35px;
+  min-height: 5px;
+  background: #319653;
+  border-radius: 5px 5px 0 0;
+}
+
+.chart-column > span {
+  font-size: 11px;
+  color: #829084;
+  padding: 8px 0;
+}
+
+/* Product summary */
+
+.text-link {
+  border: none;
+  background: none;
+  color: #24743b;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.text-link:hover {
+  text-decoration: underline;
+}
+
+.product-summary-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin: 18px 0;
+}
+
+.product-summary-icon {
+  width: 43px;
+  height: 43px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: #edf6ee;
+  font-size: 22px;
+}
+
+.product-summary-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.product-summary-info > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.product-summary-info strong {
+  color: #344b38;
+  font-size: 13px;
+}
+
+.product-summary-info span {
+  color: #829084;
+  font-size: 11px;
+}
+
+.summary-progress {
+  width: 100%;
+  height: 7px;
+  background: #edf1ec;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.summary-progress > div {
+  height: 100%;
+  background: #319653;
+  border-radius: 10px;
+}
+
+/* Recent orders */
+
+.recent-orders {
+  margin-bottom: 25px;
+}
+
+.orders-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.farmer-orders-table {
+  width: 100%;
+  min-width: 700px;
+  border-collapse: collapse;
+}
+
+.farmer-orders-table th,
+.farmer-orders-table td {
+  text-align: left;
+  padding: 14px 12px;
+  font-size: 12px;
+  border-bottom: 1px solid #edf1ec;
+}
+
+.farmer-orders-table th {
+  color: #657366;
+  background: #f5f8f4;
+  font-weight: 700;
+}
+
+.farmer-orders-table td {
+  color: #526054;
+}
+
+.farmer-orders-table td strong {
+  color: #174d2b;
+}
+
+.order-status {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.order-status.delivered {
+  background: #e4f5e8;
+  color: #218044;
+}
+
+.order-status.processing {
+  background: #fff2d9;
+  color: #a36a08;
+}
+
+.order-status.pending {
+  background: #eaf0ff;
+  color: #4167b2;
+}
+
+.order-status.cancelled {
+  background: #ffe9e7;
+  color: #c0392b;
+}
+
+/* Footer */
+
+.farmer-footer {
+  text-align: center;
+  color: #829084;
+  font-size: 12px;
+  padding: 18px 5px;
+}
+
+/* =========================
+   RESPONSIVE DESIGN
+========================= */
+
+@media (max-width: 1000px) {
+  .farmer-dashboard-grid {
+    grid-template-columns: 1fr;
   }
 
   .order-stats {
@@ -343,19 +878,30 @@
   }
 }
 
-@media (max-width: 650px) {
+@media (max-width: 768px) {
+  .farmer-main > .farmer-header {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 750px) {
   .farmer-layout {
     flex-direction: column;
   }
 
   .farmer-sidebar {
     width: 100%;
+    flex-basis: auto;
     min-height: auto;
-    padding: 15px;
+    padding: 18px;
   }
 
   .farmer-sidebar h2 {
-    margin-bottom: 15px;
+    margin-bottom: 12px;
+  }
+
+  .farmer-sidebar p {
+    margin-bottom: 12px;
   }
 
   .farmer-sidebar a {
@@ -363,36 +909,45 @@
     margin-bottom: 4px;
   }
 
-  .logout-btn {
-    margin-top: 10px;
-  }
-
-  .farmer-header {
-    padding: 15px;
-    flex-wrap: wrap;
+  .logout-button {
+    margin-top: 12px;
   }
 
   .farmer-content {
-    padding: 15px;
+    padding: 20px 15px;
   }
 
-  .page-heading {
+  .farmer-topbar {
     align-items: flex-start;
     flex-direction: column;
   }
 
-  .order-stats {
-    grid-template-columns: repeat(2, 1fr);
+  .farmer-welcome-banner {
+    padding: 22px;
+  }
+
+  .welcome-illustration {
+    font-size: 55px;
+    padding: 0;
   }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 500px) {
   .order-stats {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .farmer-welcome-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .farmer-welcome-banner h1 {
+    font-size: 23px;
   }
 
   .farmer-form {
-    padding: 15px;
+    padding: 17px;
   }
 
   .quantity-row {
@@ -400,6 +955,712 @@
   }
 
   .quantity-row select {
+    width: 100%;
+  }
+
+  .page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .page-heading .primary-btn {
+    margin-top: 5px;
+  }
+
+  .farmer-panel {
+    padding: 15px;
+  }
+
+}
+
+/* =========================
+   FARMER JOB MANAGEMENT
+========================= */
+
+.jobs-page {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.jobs-heading,
+.jobs-section-heading,
+.jobs-dialog-heading,
+.jobs-application-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.jobs-heading {
+  margin-bottom: 20px;
+}
+
+.jobs-heading .page-description {
+  margin: 8px 0 0;
+}
+
+.jobs-primary-button,
+.jobs-secondary-button,
+.jobs-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 15px;
+  border: 0;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.jobs-primary-button {
+  background: #24743b;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.jobs-primary-button:hover {
+  background: #185c2c;
+}
+
+.jobs-primary-button:disabled,
+.jobs-application-actions button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.jobs-secondary-button,
+.jobs-icon-button {
+  background: #f0f4ef;
+  color: #425747;
+}
+
+.jobs-secondary-button:hover,
+.jobs-icon-button:hover {
+  background: #e2ece2;
+}
+
+.jobs-icon-button {
+  width: 40px;
+  min-width: 40px;
+  padding: 8px;
+}
+
+.jobs-notice,
+.jobs-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 15px;
+  margin: 0 0 18px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.jobs-notice.success {
+  background: #e8f5e9;
+  color: #17612c;
+}
+
+.jobs-notice.error,
+.jobs-error {
+  background: #fff0ef;
+  color: #b42318;
+}
+
+.jobs-notice button {
+  display: inline-flex;
+  padding: 3px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.jobs-statistics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.jobs-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 19px;
+  border: 1px solid #edf1ec;
+  border-radius: 11px;
+  background: white;
+  box-shadow: 0 2px 10px #00000008;
+}
+
+.jobs-stat-card p {
+  margin: 0 0 7px;
+  color: #718071;
+  font-size: 12px;
+}
+
+.jobs-stat-card strong {
+  color: #174d2b;
+  font-size: 24px;
+}
+
+.jobs-stat-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+}
+
+.jobs-stat-icon.green {
+  background: #e4f4e6;
+  color: #24743b;
+}
+
+.jobs-stat-icon.blue {
+  background: #e4efff;
+  color: #3564a7;
+}
+
+.jobs-stat-icon.orange {
+  background: #fff0dd;
+  color: #a76b12;
+}
+
+.jobs-stat-icon.purple {
+  background: #f1e8ff;
+  color: #7044a5;
+}
+
+.jobs-form-panel,
+.jobs-list-section {
+  padding: 22px;
+  margin-bottom: 22px;
+  border: 1px solid #edf1ec;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 2px 10px #00000008;
+}
+
+.jobs-section-heading {
+  margin-bottom: 17px;
+}
+
+.jobs-section-heading h3,
+.jobs-dialog-heading h3 {
+  margin: 0;
+  color: #174d2b;
+  font-size: 18px;
+}
+
+.jobs-section-heading p {
+  margin: 5px 0 0;
+  color: #718071;
+  font-size: 12px;
+}
+
+.jobs-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px 18px;
+}
+
+.jobs-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #344b38;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.jobs-form input,
+.jobs-form select,
+.jobs-form textarea,
+.jobs-filters input,
+.jobs-filters select {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #d8e2d8;
+  border-radius: 7px;
+  background: white;
+  color: #263b2b;
+  font-size: 13px;
+}
+
+.jobs-form input:focus,
+.jobs-form select:focus,
+.jobs-form textarea:focus,
+.jobs-filters input:focus,
+.jobs-filters select:focus {
+  border-color: #36834b;
+  outline: 3px solid #36834b18;
+}
+
+.jobs-form textarea {
+  resize: vertical;
+}
+
+.jobs-form-wide {
+  grid-column: 1 / -1;
+}
+
+.jobs-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.jobs-form-actions .jobs-primary-button,
+.jobs-form-actions .jobs-secondary-button {
+  min-width: 115px;
+}
+
+.jobs-count {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border-radius: 20px;
+  background: #edf6ee;
+  color: #24743b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.jobs-filters {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 0.8fr;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.jobs-search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 11px;
+  border: 1px solid #d8e2d8;
+  border-radius: 7px;
+  color: #718071;
+}
+
+.jobs-search-field input {
+  border: 0;
+}
+
+.jobs-search-field input:focus {
+  outline: 0;
+}
+
+.jobs-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+
+.managed-job-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #e8eee7;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.managed-job-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.jobs-category-tag {
+  display: inline-flex;
+  width: fit-content;
+  padding: 5px 9px;
+  border-radius: 20px;
+  background: #e8f4e9;
+  color: #24743b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.job-status {
+  display: inline-flex;
+  width: fit-content;
+  padding: 5px 9px;
+  border-radius: 20px;
+  background: #edf3ee;
+  color: #435448;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.job-status-open {
+  background: #e5f5e8;
+  color: #1d7a3a;
+}
+
+.job-status-filled,
+.job-status-in-progress {
+  background: #e7efff;
+  color: #315da1;
+}
+
+.job-status-closed,
+.job-status-rejected {
+  background: #fff0ef;
+  color: #b42318;
+}
+
+.job-status-completed,
+.job-status-accepted {
+  background: #e8f5e9;
+  color: #17612c;
+}
+
+.job-status-pending {
+  background: #fff4dd;
+  color: #93630c;
+}
+
+.managed-job-card h4 {
+  margin: 14px 0 8px;
+  color: #174d2b;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.managed-job-location,
+.managed-job-facts span,
+.managed-job-applications {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #657366;
+  font-size: 12px;
+}
+
+.managed-job-location svg,
+.managed-job-facts svg,
+.managed-job-applications svg {
+  flex: 0 0 auto;
+  color: #36834b;
+}
+
+.managed-job-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px 8px;
+  padding: 15px 0;
+  margin-top: 12px;
+  border-top: 1px solid #edf1ec;
+  border-bottom: 1px solid #edf1ec;
+}
+
+.managed-job-facts span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.managed-job-applications {
+  margin: 12px 0 0;
+  color: #425747;
+  font-weight: 600;
+}
+
+.managed-job-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 15px;
+}
+
+.managed-job-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 35px;
+  padding: 7px 9px;
+  border: 1px solid #dce8dd;
+  border-radius: 6px;
+  background: #f8fbf8;
+  color: #245b31;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.managed-job-actions button:hover {
+  background: #e8f4e9;
+}
+
+.managed-job-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.managed-job-actions .jobs-delete-action {
+  border-color: #f3d9d6;
+  background: #fff7f6;
+  color: #b42318;
+}
+
+.managed-job-actions .jobs-delete-action:hover {
+  background: #fff0ef;
+}
+
+.jobs-empty-state {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 10px;
+  padding: 38px 15px;
+  border-radius: 9px;
+  background: #f8fbf8;
+  color: #718071;
+  text-align: center;
+  font-size: 13px;
+}
+
+.jobs-empty-state > svg {
+  color: #36834b;
+}
+
+.jobs-empty-state strong {
+  color: #344b38;
+  font-size: 15px;
+}
+
+.jobs-empty-state .jobs-primary-button {
+  margin-top: 6px;
+}
+
+.jobs-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  overflow-y: auto;
+  background: #15241bb8;
+}
+
+.jobs-dialog {
+  width: min(100%, 700px);
+  max-height: min(90vh, 850px);
+  padding: 22px;
+  overflow-y: auto;
+  border-radius: 13px;
+  background: white;
+  box-shadow: 0 18px 55px #00000030;
+}
+
+.jobs-dialog-heading {
+  align-items: flex-start;
+  margin-bottom: 18px;
+}
+
+.jobs-dialog-heading h3 {
+  margin-top: 9px;
+  overflow-wrap: anywhere;
+}
+
+.jobs-detail-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: #526054;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.jobs-detail-content > p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.jobs-detail-content dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.jobs-detail-content dl div {
+  min-width: 0;
+  padding: 11px;
+  border-radius: 7px;
+  background: #f6f9f5;
+}
+
+.jobs-detail-content dt {
+  color: #718071;
+  font-size: 11px;
+}
+
+.jobs-detail-content dd {
+  margin: 3px 0 0;
+  color: #263b2b;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.jobs-skill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.jobs-skill-list span {
+  padding: 5px 8px;
+  border-radius: 20px;
+  background: #edf6ee;
+  color: #24743b;
+  font-size: 11px;
+}
+
+.jobs-application-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.jobs-application-card {
+  padding: 15px;
+  border: 1px solid #e8eee7;
+  border-radius: 9px;
+}
+
+.jobs-application-heading {
+  align-items: flex-start;
+}
+
+.jobs-application-heading h4 {
+  color: #174d2b;
+  font-size: 15px;
+}
+
+.jobs-application-heading p,
+.jobs-application-card > p {
+  margin-top: 5px;
+  color: #657366;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.jobs-application-card > p {
+  margin-top: 12px;
+}
+
+.jobs-application-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.jobs-application-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 100px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 6px;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.jobs-accept-button {
+  background: #24743b;
+}
+
+.jobs-accept-button:hover {
+  background: #185c2c;
+}
+
+.jobs-reject-button {
+  background: #b42318;
+}
+
+.jobs-reject-button:hover {
+  background: #8f1d14;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 1000px) {
+  .jobs-statistics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .jobs-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .jobs-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .jobs-heading .jobs-primary-button {
+    width: 100%;
+  }
+
+  .jobs-statistics,
+  .jobs-form,
+  .jobs-filters,
+  .jobs-detail-content dl {
+    grid-template-columns: 1fr;
+  }
+
+  .jobs-form-wide {
+    grid-column: auto;
+  }
+
+  .jobs-form-panel,
+  .jobs-list-section {
+    padding: 16px;
+  }
+
+  .jobs-dialog {
+    padding: 17px;
+  }
+
+  .jobs-form-actions {
+    flex-direction: column-reverse;
+  }
+
+  .jobs-form-actions button {
     width: 100%;
   }
 }

@@ -1,38 +1,52 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { getApi } from "../src/api";
 import "./equipment.css";
 
 function EquipmentDashboard() {
   const navigate = useNavigate();
-  const [equipment, setEquipment] = useState([]);
+  const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const fetchEquipment = async () => {
-      try {
-        const response = await fetch(
-          "http://localhost:5000/api/equipment"
-        );
-
-        if (!response.ok) {
-          throw new Error("Unable to fetch equipment");
-        }
-
-        const data = await response.json();
-        setEquipment(data);
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setLoading(false);
-      }
+    let active = true;
+    let requestInFlight = false;
+    const refreshStats = () => {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      getApi("/equipment/stats")
+        .then(({ data }) => {
+          if (
+            !Number.isInteger(data?.totalListings) ||
+            !Number.isInteger(data?.availableEquipment)
+          ) {
+            throw new Error("The server returned invalid equipment counts.");
+          }
+          if (active) {
+            setStats(data);
+            setError("");
+          }
+        })
+        .catch((requestError) => {
+          if (active) setError(requestError.message);
+        })
+        .finally(() => {
+          requestInFlight = false;
+          if (active) setLoading(false);
+        });
     };
 
-    fetchEquipment();
-  }, []);
+    Promise.resolve().then(refreshStats);
+    const intervalId = window.setInterval(refreshStats, 10000);
+    window.addEventListener("focus", refreshStats);
 
-  const available = equipment.filter(
-    item => item.status === "Available"
-  ).length;
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshStats);
+    };
+  }, []);
 
   return (
     <div className="equipment-page">
@@ -54,15 +68,25 @@ function EquipmentDashboard() {
         </div>
       </section>
 
-      <div className="equipment-stats">
-        <div className="equipment-stat-card">
-          <h3>{loading ? "..." : equipment.length}</h3>
-          <p>Total Listings</p>
+      {error && <p className="equipment-message" role="alert">{error}</p>}
+
+      <div className="dashboard-stat-grid">
+        <div className="dashboard-stat-card">
+          <div className="dashboard-stat-card-heading">
+            <span className="dashboard-stat-label">Total Listings</span>
+          </div>
+          <h3 className="dashboard-stat-value">
+            {loading ? "..." : error ? "—" : stats?.totalListings ?? "—"}
+          </h3>
         </div>
 
-        <div className="equipment-stat-card">
-          <h3>{loading ? "..." : available}</h3>
-          <p>Available Equipment</p>
+        <div className="dashboard-stat-card">
+          <div className="dashboard-stat-card-heading">
+            <span className="dashboard-stat-label">Available Equipment</span>
+          </div>
+          <h3 className="dashboard-stat-value">
+            {loading ? "..." : error ? "—" : stats?.availableEquipment ?? "—"}
+          </h3>
         </div>
       </div>
 

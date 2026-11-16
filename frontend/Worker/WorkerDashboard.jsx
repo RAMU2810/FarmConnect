@@ -1,58 +1,69 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { getApi } from "../src/api";
 import "./worker.css";
 
 function WorkerDashboard() {
   const navigate = useNavigate();
-
-  const [jobs, setJobs] = useState([]);
-  const [tasks, setTasks] = useState([]);
-  const [workerName, setWorkerName] = useState("Worker");
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const fetchDashboard = async () => {
-      try {
-        const [profileResponse, jobsResponse, tasksResponse] =
-          await Promise.all([
-            fetch("http://localhost:5000/api/workers/profile", {
-              credentials: "include"
-            }),
-            fetch("http://localhost:5000/api/jobs/available", {
-              credentials: "include"
-            }),
-            fetch("http://localhost:5000/api/workers/tasks", {
-              credentials: "include"
-            })
-          ]);
+    let active = true;
+    let requestInFlight = false;
 
-        if (profileResponse.ok) {
-          const profile = await profileResponse.json();
-          setWorkerName(profile.name || "Worker");
-        }
-
-        if (jobsResponse.ok) {
-          setJobs(await jobsResponse.json());
-        }
-
-        if (tasksResponse.ok) {
-          setTasks(await tasksResponse.json());
-        }
-      } catch (error) {
-        console.error("Dashboard error:", error);
-      }
+    const refreshStats = () => {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      Promise.all([
+        getApi("/jobs/available"),
+        getApi("/jobs/my-applications")
+      ])
+        .then(([jobsResult, tasksResult]) => {
+          const applications = tasksResult.data?.applications;
+          if (
+            !Number.isInteger(jobsResult.data?.count) ||
+            !Number.isInteger(tasksResult.data?.count) ||
+            !Array.isArray(applications)
+          ) {
+            throw new Error("The server returned invalid worker dashboard counts.");
+          }
+          if (active) {
+            setStats({
+              availableJobs: jobsResult.data.count,
+              myTasks: tasksResult.data.count,
+              completedTasks: applications.filter(
+                (task) => task.application?.status === "Completed"
+              ).length
+            });
+            setError("");
+          }
+        })
+        .catch((requestError) => {
+          if (active) setError(requestError.message);
+        })
+        .finally(() => {
+          requestInFlight = false;
+          if (active) setLoading(false);
+        });
     };
 
-    fetchDashboard();
-  }, []);
+    refreshStats();
+    const intervalId = window.setInterval(refreshStats, 10000);
+    window.addEventListener("focus", refreshStats);
 
-  const completedTasks = tasks.filter(
-    task => task.status === "Completed"
-  ).length;
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshStats);
+    };
+  }, []);
 
   return (
     <div className="worker-page">
       <section className="worker-welcome">
-        <h1>Welcome, {workerName}! 👋</h1>
+        <h1>Welcome, Worker! 👋</h1>
         <p>Find farming jobs and manage your assigned tasks.</p>
 
         <button onClick={() => navigate("/worker/jobs")}>
@@ -60,20 +71,34 @@ function WorkerDashboard() {
         </button>
       </section>
 
-      <div className="worker-stats">
-        <div className="worker-stat-card">
-          <h3>{jobs.length}</h3>
-          <p>Available Jobs</p>
+      {error && <p className="worker-message error" role="alert">{error}</p>}
+
+      <div className="dashboard-stat-grid">
+        <div className="dashboard-stat-card">
+          <div className="dashboard-stat-card-heading">
+            <span className="dashboard-stat-label">Available Jobs</span>
+          </div>
+          <h3 className="dashboard-stat-value">
+            {loading ? "..." : error ? "—" : stats?.availableJobs ?? "—"}
+          </h3>
         </div>
 
-        <div className="worker-stat-card">
-          <h3>{tasks.length}</h3>
-          <p>My Tasks</p>
+        <div className="dashboard-stat-card">
+          <div className="dashboard-stat-card-heading">
+            <span className="dashboard-stat-label">My Tasks</span>
+          </div>
+          <h3 className="dashboard-stat-value">
+            {loading ? "..." : error ? "—" : stats?.myTasks ?? "—"}
+          </h3>
         </div>
 
-        <div className="worker-stat-card">
-          <h3>{completedTasks}</h3>
-          <p>Completed Tasks</p>
+        <div className="dashboard-stat-card">
+          <div className="dashboard-stat-card-heading">
+            <span className="dashboard-stat-label">Completed Tasks</span>
+          </div>
+          <h3 className="dashboard-stat-value">
+            {loading ? "..." : error ? "—" : stats?.completedTasks ?? "—"}
+          </h3>
         </div>
       </div>
 

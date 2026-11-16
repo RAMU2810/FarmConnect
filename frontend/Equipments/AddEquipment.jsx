@@ -1,30 +1,96 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { postApi } from "../src/api";
+import {
+  addCalendarDays,
+  EQUIPMENT_TIME_OPTIONS,
+  timeToHour
+} from "./equipmentAvailability";
 import "./equipment.css";
+
+const rentalUnit = (rateType) =>
+  rateType === "perAcre" ? "Acre" : rateType === "hourly" ? "Hour" : "Day";
+
+const today = () => {
+  const date = new Date();
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60 * 1000).toISOString().slice(0, 10);
+};
 
 function AddEquipment() {
   const navigate = useNavigate();
 
-  const [formData, setFormData] = useState({
-    ownerName: "",
-    ownerPhone: "",
-    ownerEmail: "",
-    name: "",
-    category: "",
-    description: "",
-    pricePerDay: "",
-    location: "",
-    image: ""
+  const [formData, setFormData] = useState(() => {
+    const availableStartDate = today();
+    return {
+      ownerName: "",
+      ownerPhone: "",
+      ownerEmail: "",
+      name: "",
+      category: "",
+      description: "",
+      rentalPrice: "",
+      rentalRateType: "daily",
+      location: "",
+      availableStartDate,
+      availableEndDate: addCalendarDays(availableStartDate, 364),
+      availableStartTime: "00:00",
+      availableEndTime: "24:00"
+    };
   });
 
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    return () => {
+      if (imagePreview) URL.revokeObjectURL(imagePreview);
+    };
+  }, [imagePreview]);
+
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
+    const { name, value } = e.target;
+    setFormData((previous) => {
+      const next = { ...previous, [name]: value };
+      if (name === "availableStartDate" && value) {
+        if (next.availableEndDate < value) next.availableEndDate = value;
+        if (next.availableEndDate > addCalendarDays(value, 364)) {
+          next.availableEndDate = addCalendarDays(value, 364);
+        }
+      }
+      if (
+        name === "availableStartTime" &&
+        timeToHour(next.availableEndTime) <= timeToHour(value)
+      ) {
+        next.availableEndTime = EQUIPMENT_TIME_OPTIONS.find((time) =>
+          timeToHour(time) > timeToHour(value)
+        );
+      }
+      return next;
     });
+  };
+
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setMessage("Please select a JPG, PNG, or WEBP image.");
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setMessage("Image must be 5 MB or smaller.");
+      e.target.value = "";
+      return;
+    }
+
+    setMessage("");
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
   };
 
   const handleSubmit = async (e) => {
@@ -33,32 +99,25 @@ function AddEquipment() {
     setLoading(true);
 
     try {
-      const response = await fetch(
-        "http://localhost:5000/api/equipment",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            ...formData,
-            pricePerDay: Number(formData.pricePerDay)
-          })
-        }
-      );
+      const body = new FormData();
+      body.append("equipmentName", formData.name.trim());
+      body.append("category", formData.category);
+      body.append("description", formData.description.trim());
+      body.append("rentalRateType", formData.rentalRateType);
+      body.append("rentalPrice", String(Number(formData.rentalPrice)));
+      body.append("location", formData.location.trim());
+      body.append("availableStartDate", formData.availableStartDate);
+      body.append("availableEndDate", formData.availableEndDate);
+      body.append("availableStartTime", formData.availableStartTime);
+      body.append("availableEndTime", formData.availableEndTime);
+      if (imageFile) body.append("image", imageFile);
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Unable to add equipment");
-      }
+      await postApi("/equipment", body);
 
       setMessage("Equipment added successfully!");
-
       setTimeout(() => {
         navigate("/equipment/available");
       }, 1000);
-
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -143,12 +202,27 @@ function AddEquipment() {
           required
         />
 
-        <label>Rental Price Per Day (₹)</label>
+        <label>Rental Rate</label>
+        <select
+          name="rentalRateType"
+          value={formData.rentalRateType}
+          onChange={handleChange}
+          required
+        >
+          <option value="perAcre">Per Acre</option>
+          <option value="daily">Per Day</option>
+          <option value="hourly">Per Hour</option>
+        </select>
+
+        <label>
+          Price Per {rentalUnit(formData.rentalRateType)} (₹)
+        </label>
         <input
           type="number"
-          name="pricePerDay"
-          min="0"
-          value={formData.pricePerDay}
+          name="rentalPrice"
+          min="0.01"
+          step="any"
+          value={formData.rentalPrice}
           onChange={handleChange}
           placeholder="Enter price"
           required
@@ -163,14 +237,70 @@ function AddEquipment() {
           required
         />
 
-        <label>Equipment Image URL</label>
+        <label>Available Start Date</label>
         <input
-          type="url"
-          name="image"
-          value={formData.image}
+          type="date"
+          name="availableStartDate"
+          min={today()}
+          value={formData.availableStartDate}
           onChange={handleChange}
-          placeholder="Paste image URL"
+          required
         />
+
+        <label>Available End Date</label>
+        <input
+          type="date"
+          name="availableEndDate"
+          min={formData.availableStartDate}
+          max={addCalendarDays(formData.availableStartDate, 364)}
+          value={formData.availableEndDate}
+          onChange={handleChange}
+          required
+        />
+
+        <label>Available Start Time</label>
+        <select
+          name="availableStartTime"
+          value={formData.availableStartTime}
+          onChange={handleChange}
+          required
+        >
+          {EQUIPMENT_TIME_OPTIONS.slice(0, -1).map((time) => (
+            <option key={time} value={time}>{time}</option>
+          ))}
+        </select>
+
+        <label>Available End Time</label>
+        <select
+          name="availableEndTime"
+          value={formData.availableEndTime}
+          onChange={handleChange}
+          required
+        >
+          {EQUIPMENT_TIME_OPTIONS.slice(1).map((time) => (
+            <option
+              key={time}
+              value={time}
+              disabled={timeToHour(time) <= timeToHour(formData.availableStartTime)}
+            >
+              {time}
+            </option>
+          ))}
+        </select>
+
+        <label>Upload Equipment Image</label>
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={handleImageChange}
+        />
+        {imagePreview && (
+          <img
+            className="equipment-image-preview"
+            src={imagePreview}
+            alt="Equipment preview"
+          />
+        )}
 
         <button type="submit" disabled={loading}>
           {loading ? "Adding..." : "Add Equipment"}

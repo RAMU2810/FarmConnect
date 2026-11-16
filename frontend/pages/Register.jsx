@@ -1,6 +1,30 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { postApi } from "../src/api";
+
+const backendRoles = {
+  farmer: "farmer",
+  customer: "buyer",
+  worker: "worker",
+  equipment: "equipment_owner"
+};
+
+const roleRoutes = {
+  farmer: "/farmer/dashboard",
+  buyer: "/customer/dashboard",
+  worker: "/worker/dashboard",
+  equipment_owner: "/equipment/dashboard"
+};
+
+function PasswordRule({ valid, children }) {
+  return (
+    <p className={valid ? "rule-valid" : "rule-invalid"}>
+      <span className="rule-circle">{valid ? "✓" : ""}</span>
+      {children}
+    </p>
+  );
+}
 
 function Register() {
   const navigate = useNavigate();
@@ -10,8 +34,19 @@ function Register() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
+  const [verificationId, setVerificationId] = useState("");
   const [verified, setVerified] = useState(false);
   const [showPasswordRules, setShowPasswordRules] = useState(false);
+  const [status, setStatus] = useState({ type: "", message: "" });
+  const [resendSeconds, setResendSeconds] = useState(0);
+
+  useEffect(() => {
+    if (!resendSeconds) return undefined;
+    const timer = setTimeout(() => {
+      setResendSeconds((seconds) => Math.max(0, seconds - 1));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [resendSeconds]);
 
   const rules = {
     length: password.length >= 8,
@@ -21,24 +56,72 @@ function Register() {
     special: /[^A-Za-z0-9]/.test(password)
   };
 
-  const handleSendOTP = () => {
-    if (!email.trim()) {
-      alert("Please enter your email");
+  const handleSendOTP = async () => {
+    if (!role || !name.trim() || !email.trim() || !password) {
+      setStatus({ type: "error", message: "Complete the registration fields before requesting a code." });
+      return;
+    }
+    if (!Object.values(rules).every(Boolean)) {
+      setStatus({ type: "error", message: "Please satisfy all password requirements first." });
       return;
     }
 
-    setVerified(false);
-    setOtp("");
-    alert("Demo OTP is 123456");
+    try {
+      const result = await postApi("/auth/register", {
+        name: name.trim(),
+        email: email.trim(),
+        password,
+        role: backendRoles[role]
+      });
+      setVerificationId(result.data.verificationId);
+      setVerified(false);
+      setOtp("");
+      setResendSeconds(60);
+      setStatus({ type: "info", message: "A verification code has been sent to your email." });
+    } catch (error) {
+      setStatus({ type: "error", message: error.message });
+    }
   };
 
-  const handleVerifyOTP = () => {
-    if (otp === "123456") {
-      setVerified(true);
-      alert("Email verified successfully!");
-    } else {
+  const handleResendOTP = async () => {
+    try {
+      const result = await postApi("/auth/register/resend-otp", { email: email.trim() });
+      setVerificationId(result.data.verificationId);
+      setOtp("");
       setVerified(false);
-      alert("Invalid OTP");
+      setResendSeconds(60);
+      setStatus({ type: "info", message: "A new verification code has been sent to your email." });
+    } catch (error) {
+      setStatus({ type: "error", message: error.message });
+    }
+  };
+
+  const handleVerifyOTP = async () => {
+    if (!verificationId) {
+      setStatus({ type: "error", message: "Request a verification code first." });
+      return;
+    }
+    if (!/^\d{6}$/.test(otp)) {
+      setStatus({ type: "error", message: "Please enter the 6-digit code from your email." });
+      return;
+    }
+
+    try {
+      const result = await postApi("/auth/register/verify", { verificationId, otp });
+      const { user, token } = result.data;
+      const dashboard = roleRoutes[user.role];
+      if (!dashboard) {
+        setStatus({ type: "error", message: "Your account role does not have a dashboard." });
+        return;
+      }
+      localStorage.setItem("currentUser", JSON.stringify(user));
+      localStorage.setItem("authToken", token);
+      setVerified(true);
+      setStatus({ type: "success", message: "Email verified. Opening your dashboard..." });
+      navigate(dashboard, { replace: true });
+    } catch (error) {
+      setVerified(false);
+      setStatus({ type: "error", message: error.message });
     }
   };
 
@@ -46,32 +129,23 @@ function Register() {
     e.preventDefault();
 
     if (!role || !name.trim() || !email.trim() || !password) {
-      alert("Please fill all fields");
+      setStatus({ type: "error", message: "Please fill all fields." });
       return;
     }
 
     if (!verified) {
-      alert("Please verify your email");
+      setStatus({ type: "error", message: "Please verify your email before registering." });
       return;
     }
 
     if (!Object.values(rules).every(Boolean)) {
-      alert("Please satisfy all password requirements");
+      setStatus({ type: "error", message: "Please satisfy all password requirements." });
       return;
     }
 
-    alert("Registration successful!");
-    navigate("/login");
+    setStatus({ type: "success", message: "Registration successful. Opening your dashboard..." });
+    navigate(roleRoutes[backendRoles[role]], { replace: true });
   };
-
-  const PasswordRule = ({ valid, children }) => (
-    <p className={valid ? "rule-valid" : "rule-invalid"}>
-      <span className="rule-circle">
-        {valid ? "✓" : ""}
-      </span>
-      {children}
-    </p>
-  );
 
   return (
     <div className="auth-page">
@@ -97,6 +171,7 @@ function Register() {
             <select
               value={role}
               onChange={(e) => setRole(e.target.value)}
+              disabled={Boolean(verificationId)}
               required
             >
               <option value="">Choose your role</option>
@@ -115,6 +190,7 @@ function Register() {
               placeholder="Enter your name"
               value={name}
               onChange={(e) => setName(e.target.value)}
+              disabled={Boolean(verificationId)}
               required
             />
           </div>
@@ -132,6 +208,7 @@ function Register() {
                   setVerified(false);
                   setOtp("");
                 }}
+                disabled={Boolean(verificationId)}
                 required
               />
 
@@ -139,6 +216,7 @@ function Register() {
                 type="button"
                 className="otp-send"
                 onClick={handleSendOTP}
+                disabled={Boolean(verificationId)}
               >
                 Send OTP
               </button>
@@ -153,26 +231,43 @@ function Register() {
                 type="text"
                 placeholder="Enter 6-digit OTP"
                 maxLength="6"
+                inputMode="numeric"
                 value={otp}
                 onChange={(e) => {
-                  setOtp(e.target.value);
+                  setOtp(e.target.value.replace(/\D/g, ""));
                   setVerified(false);
                 }}
+                disabled={!verificationId || verified}
               />
 
               <button
                 type="button"
                 className="otp-send"
                 onClick={handleVerifyOTP}
+                disabled={!verificationId || verified}
               >
                 Verify
               </button>
             </div>
           </div>
 
-          {verified && (
-            <p className="verified-message">
-              ✓ Email verified successfully
+          {verificationId && !verified && (
+            <div className="otp-resend-row">
+              <button
+                type="button"
+                className="otp-resend"
+                onClick={handleResendOTP}
+                disabled={resendSeconds > 0}
+              >
+                {resendSeconds > 0 ? `Resend in ${resendSeconds}s` : "Resend OTP"}
+              </button>
+            </div>
+          )}
+
+          {status.message && (
+            <p className={`form-feedback ${status.type}`} role="status" aria-live="polite">
+              {status.type === "success" ? "✓ " : status.type === "error" ? "! " : "• "}
+              {status.message}
             </p>
           )}
 
@@ -187,6 +282,7 @@ function Register() {
                 setPassword(e.target.value);
                 setShowPasswordRules(e.target.value.length > 0);
               }}
+              disabled={Boolean(verificationId)}
               required
             />
 

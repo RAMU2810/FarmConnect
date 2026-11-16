@@ -1,77 +1,147 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { deleteApi, getApi, requestApi, resolveImageUrl } from "../src/api";
+import {
+  addCalendarDays,
+  EQUIPMENT_TIME_OPTIONS,
+  formatEquipmentAvailability,
+  timeToHour
+} from "./equipmentAvailability";
 import "./equipment.css";
 
+const rentalUnit = (rateType) =>
+  rateType === "perAcre" ? "Acre" : rateType === "hourly" ? "Hour" : "Day";
+
 function MyEquipment() {
-  const [phone, setPhone] = useState("");
   const [equipment, setEquipment] = useState([]);
   const [editItem, setEditItem] = useState(null);
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
+  const [removeImage, setRemoveImage] = useState(false);
   const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [messageType, setMessageType] = useState("success");
+  const [loading, setLoading] = useState(true);
 
-  const fetchMyEquipment = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setMessage("");
-
-    try {
-      const response = await fetch(
-        `http://localhost:5000/api/equipment/owner?phone=${encodeURIComponent(phone)}`
-      );
-
-      if (!response.ok) {
-        throw new Error("Unable to find your equipment");
+  useEffect(() => {
+    let active = true;
+    let requestInFlight = false;
+    const refreshEquipment = async () => {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      try {
+        const { data } = await getApi("/equipment/my-listings");
+        if (!Array.isArray(data?.equipment)) {
+          throw new Error("The server returned an invalid equipment list.");
+        }
+        if (active) setEquipment(data.equipment);
+      } catch (error) {
+        if (active) {
+          setMessage(error.message);
+          setMessageType("error");
+        }
+      } finally {
+        requestInFlight = false;
+        if (active) setLoading(false);
       }
+    };
 
-      setEquipment(await response.json());
-    } catch (error) {
-      setMessage(error.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+    refreshEquipment();
+    const intervalId = window.setInterval(refreshEquipment, 10000);
+    window.addEventListener("focus", refreshEquipment);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshEquipment);
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview.startsWith("blob:")) URL.revokeObjectURL(imagePreview);
+    };
+  }, [imagePreview]);
 
   const handleEditChange = (e) => {
-    setEditItem({
-      ...editItem,
-      [e.target.name]: e.target.value
+    const { name, value } = e.target;
+    setEditItem((previous) => {
+      const next = { ...previous, [name]: value };
+      if (name === "availableStartDate" && value) {
+        if (next.availableEndDate < value) next.availableEndDate = value;
+        if (next.availableEndDate > addCalendarDays(value, 364)) {
+          next.availableEndDate = addCalendarDays(value, 364);
+        }
+      }
+      if (
+        name === "availableStartTime" &&
+        timeToHour(next.availableEndTime) <= timeToHour(value)
+      ) {
+        next.availableEndTime = EQUIPMENT_TIME_OPTIONS.find((time) =>
+          timeToHour(time) > timeToHour(value)
+        );
+      }
+      return next;
     });
+  };
+
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setMessage("Please select a JPG, PNG, or WEBP image.");
+      setMessageType("error");
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setMessage("Image must be 5 MB or smaller.");
+      setMessageType("error");
+      e.target.value = "";
+      return;
+    }
+
+    setMessage("");
+    setMessageType("success");
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+    setRemoveImage(false);
   };
 
   const updateEquipment = async (e) => {
     e.preventDefault();
+    const body = new FormData();
+    body.append("equipmentName", editItem.equipmentName.trim());
+    body.append("category", editItem.category);
+    body.append("description", editItem.description || "");
+    body.append("rentalRateType", editItem.rentalRateType);
+    body.append("rentalPrice", String(Number(editItem.rentalPrice)));
+    body.append("location", editItem.location.trim());
+    body.append("availableStartDate", editItem.availableStartDate);
+    body.append("availableEndDate", editItem.availableEndDate);
+    body.append("availableStartTime", editItem.availableStartTime);
+    body.append("availableEndTime", editItem.availableEndTime);
+    if (imageFile) body.append("image", imageFile);
+    if (removeImage) body.append("removeImage", "true");
 
     try {
-      const id = editItem.id || editItem._id;
-
-      const response = await fetch(
-        `http://localhost:5000/api/equipment/${id}`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            ...editItem,
-            pricePerDay: Number(editItem.pricePerDay),
-            ownerPhone: phone
-          })
-        }
+      const { data } = await requestApi(
+        `/equipment/${encodeURIComponent(editItem.id)}`,
+        { method: "PUT", body }
       );
-
-      if (!response.ok) {
-        throw new Error("Unable to update equipment");
-      }
-
-      setEquipment(previous =>
-        previous.map(item =>
-          (item.id || item._id) === id ? editItem : item
+      setEquipment((previous) =>
+        previous.map((item) =>
+          item.id === editItem.id ? data.equipment : item
         )
       );
-
       setEditItem(null);
+      setImageFile(null);
+      setImagePreview("");
+      setRemoveImage(false);
       setMessage("Equipment updated successfully!");
+      setMessageType("success");
     } catch (error) {
       setMessage(error.message);
+      setMessageType("error");
     }
   };
 
@@ -80,24 +150,25 @@ function MyEquipment() {
       return;
     }
 
+    setMessage("");
     try {
-      const response = await fetch(
-        `http://localhost:5000/api/equipment/${id}?phone=${encodeURIComponent(phone)}`,
-        { method: "DELETE" }
-      );
-
-      if (!response.ok) {
-        throw new Error("Unable to delete equipment");
-      }
-
-      setEquipment(previous =>
-        previous.filter(item => (item.id || item._id) !== id)
-      );
-
+      await deleteApi(`/equipment/${encodeURIComponent(id)}`);
+      setEquipment((previous) => previous.filter((item) => item.id !== id));
       setMessage("Equipment deleted successfully!");
+      setMessageType("success");
     } catch (error) {
       setMessage(error.message);
+      setMessageType("error");
     }
+  };
+
+  const startEditing = (item) => {
+    setEditItem({ ...item });
+    setImageFile(null);
+    setImagePreview(resolveImageUrl(item.imageUrl));
+    setRemoveImage(false);
+    setMessage("");
+    setMessageType("success");
   };
 
   return (
@@ -107,21 +178,14 @@ function MyEquipment() {
         Find and manage equipment you have listed.
       </p>
 
-      {message && <p className="equipment-message">{message}</p>}
-
-      <form className="equipment-search-owner" onSubmit={fetchMyEquipment}>
-        <input
-          type="tel"
-          placeholder="Enter the contact number used when listing"
-          value={phone}
-          onChange={e => setPhone(e.target.value)}
-          required
-        />
-
-        <button type="submit" disabled={loading}>
-          {loading ? "Searching..." : "Find My Equipment"}
-        </button>
-      </form>
+      {message && (
+        <p
+          className={`equipment-message ${messageType === "error" ? "equipment-action-error" : ""}`}
+          role={messageType === "error" ? "alert" : "status"}
+        >
+          {message}
+        </p>
+      )}
 
       {editItem && (
         <form className="equipment-form" onSubmit={updateEquipment}>
@@ -129,8 +193,8 @@ function MyEquipment() {
 
           <label>Equipment Name</label>
           <input
-            name="name"
-            value={editItem.name || ""}
+            name="equipmentName"
+            value={editItem.equipmentName || ""}
             onChange={handleEditChange}
             required
           />
@@ -160,12 +224,27 @@ function MyEquipment() {
             required
           />
 
-          <label>Price Per Day</label>
+          <label>Rental Rate</label>
+          <select
+            name="rentalRateType"
+            value={editItem.rentalRateType || "daily"}
+            onChange={handleEditChange}
+            required
+          >
+            <option value="perAcre">Per Acre</option>
+            <option value="daily">Per Day</option>
+            <option value="hourly">Per Hour</option>
+          </select>
+
+          <label>
+            Price Per {rentalUnit(editItem.rentalRateType)} (₹)
+          </label>
           <input
             type="number"
-            min="0"
-            name="pricePerDay"
-            value={editItem.pricePerDay ?? ""}
+            min="0.01"
+            step="any"
+            name="rentalPrice"
+            value={editItem.rentalPrice ?? ""}
             onChange={handleEditChange}
             required
           />
@@ -178,58 +257,146 @@ function MyEquipment() {
             required
           />
 
-          <label>Image URL</label>
+          <label>Available Start Date</label>
           <input
-            type="url"
-            name="image"
-            value={editItem.image || ""}
+            type="date"
+            name="availableStartDate"
+            min={new Date().toISOString().slice(0, 10)}
+            value={editItem.availableStartDate || editItem.availableDates?.[0] || ""}
             onChange={handleEditChange}
+            required
           />
+
+          <label>Available End Date</label>
+          <input
+            type="date"
+            name="availableEndDate"
+            min={editItem.availableStartDate || editItem.availableDates?.[0] || ""}
+            max={addCalendarDays(
+              editItem.availableStartDate || editItem.availableDates?.[0] || "",
+              364
+            )}
+            value={editItem.availableEndDate || editItem.availableDates?.at(-1) || ""}
+            onChange={handleEditChange}
+            required
+          />
+
+          <label>Available Start Time</label>
+          <select
+            name="availableStartTime"
+            value={editItem.availableStartTime || "00:00"}
+            onChange={handleEditChange}
+            required
+          >
+            {EQUIPMENT_TIME_OPTIONS.slice(0, -1).map((time) => (
+              <option key={time} value={time}>{time}</option>
+            ))}
+          </select>
+
+          <label>Available End Time</label>
+          <select
+            name="availableEndTime"
+            value={editItem.availableEndTime || "24:00"}
+            onChange={handleEditChange}
+            required
+          >
+            {EQUIPMENT_TIME_OPTIONS.slice(1).map((time) => (
+              <option
+                key={time}
+                value={time}
+                disabled={timeToHour(time) <= timeToHour(editItem.availableStartTime || "00:00")}
+              >
+                {time}
+              </option>
+            ))}
+          </select>
+
+          <label>Upload Equipment Image</label>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleImageChange}
+          />
+          {imagePreview && (
+            <img
+              className="equipment-image-preview"
+              src={imagePreview}
+              alt="Equipment preview"
+            />
+          )}
+          {editItem.imageUrl && !imageFile && (
+            <label>
+              <input
+                type="checkbox"
+                className="equipment-image-remove"
+                checked={removeImage}
+                onChange={(e) => setRemoveImage(e.target.checked)}
+              />
+              Remove current image
+            </label>
+          )}
 
           <button type="submit">Save Changes</button>
           <button
             type="button"
             className="equipment-secondary-button"
-            onClick={() => setEditItem(null)}
+            onClick={() => {
+              setEditItem(null);
+              setImageFile(null);
+              setImagePreview("");
+              setRemoveImage(false);
+            }}
           >
             Cancel
           </button>
         </form>
       )}
 
-      {equipment.length > 0 && (
+      {loading ? (
+        <p>Loading equipment...</p>
+      ) : equipment.length === 0 ? (
+        <p className="equipment-empty">No equipment listings found.</p>
+      ) : (
         <div className="equipment-grid">
-          {equipment.map(item => {
-            const id = item.id || item._id;
+          {equipment.map((item) => (
+            <div className="equipment-card" key={item.id}>
+              {item.imageUrl ? (
+                <img src={resolveImageUrl(item.imageUrl)} alt={item.equipmentName} />
+              ) : (
+                <div className="equipment-no-image">🚜</div>
+              )}
 
-            return (
-              <div className="equipment-card" key={id}>
-                {item.image ? (
-                  <img src={item.image} alt={item.name} />
-                ) : (
-                  <div className="equipment-no-image">🚜</div>
-                )}
+              <div className="equipment-card-info">
+                <h3>{item.equipmentName}</h3>
+                <p>
+                  <strong>Price Per {rentalUnit(item.rentalRateType)}:</strong> ₹{item.rentalPrice}
+                </p>
+                <p>
+                  <strong>Availability window:</strong> {formatEquipmentAvailability(item)}
+                </p>
+                <p>
+                  <strong>Availability:</strong>{" "}
+                  <span className={`equipment-availability-status ${item.availabilityStatus === "Available" ? "available" : "booked"}`}>
+                    {item.availabilityStatus}
+                  </span>
+                </p>
+                <p><strong>Location:</strong> {item.location}</p>
 
-                <div className="equipment-card-info">
-                  <h3>{item.name}</h3>
-                  <p><strong>Category:</strong> {item.category}</p>
-                  <p><strong>Price:</strong> ₹{item.pricePerDay} / day</p>
-                  <p><strong>Location:</strong> {item.location}</p>
-
-                  <button onClick={() => setEditItem({ ...item })}>
+                <div className="equipment-card-actions">
+                  <button type="button" onClick={() => startEditing(item)}>
                     Edit
                   </button>
-
                   <button
+                    type="button"
                     className="equipment-delete"
-                    onClick={() => deleteEquipment(id)}
+                    onClick={() => deleteEquipment(item.id)}
                   >
                     Delete
                   </button>
                 </div>
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       )}
     </div>

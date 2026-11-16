@@ -1,5 +1,7 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
+import ProfileDropdown from "../components/ProfileDropdown";
+import NotificationBell from "../components/NotificationBell";
 import "./farmer.css";
 
 function FarmerLayout() {
@@ -13,6 +15,7 @@ function FarmerLayout() {
 
   const handleLogout = () => {
     localStorage.removeItem("currentUser");
+    localStorage.removeItem("authToken");
     navigate("/login");
   };
 
@@ -41,12 +44,20 @@ function FarmerLayout() {
           Add Product
         </NavLink>
 
+        <NavLink to="/farmer/equipment" style={linkStyle}>
+          Equipment
+        </NavLink>
+
         <NavLink to="/farmer/products" style={linkStyle}>
           My Products
         </NavLink>
 
         <NavLink to="/farmer/orders" style={linkStyle}>
           Orders
+        </NavLink>
+
+        <NavLink to="/farmer/jobs" style={linkStyle}>
+          Manage Jobs
         </NavLink>
 
         <NavLink to="/farmer/profile" style={linkStyle}>
@@ -61,6 +72,10 @@ function FarmerLayout() {
       <main className="farmer-main">
         <header className="farmer-header">
           <h2>Farmer Dashboard</h2>
+          <div className="dashboard-header-actions">
+            <NotificationBell />
+            <ProfileDropdown profilePath="/farmer/profile" onLogout={handleLogout} />
+          </div>
         </header>
 
         <section className="farmer-content">

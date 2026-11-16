@@ -1,61 +1,161 @@
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { getApi, requestApi } from "../src/api";
 
-import { useState } from "react";
+const emptyProfile = { name: "", phone: "", email: "", address: "" };
 
 function CustomerProfile() {
-  const [user, setUser] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("currentUser") || "{}");
-    } catch {
-      return {};
-    }
-  });
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [profile, setProfile] = useState(emptyProfile);
+  const [editing, setEditing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const profileAction = location.state?.profileAction;
+  const isEditing = profileAction === "edit" || (profileAction == null && editing);
 
-  const handleChange = (e) => {
-    setUser({ ...user, [e.target.name]: e.target.value });
+  useEffect(() => {
+    let active = true;
+    getApi("/auth/profile")
+      .then((result) => {
+        const user = result.data?.user;
+        if (!user) throw new Error("The server returned an invalid profile.");
+        if (active) {
+          setProfile({
+            name: user.name || "",
+            phone: user.mobileNumber || "",
+            email: user.email || "",
+            address: user.address || ""
+          });
+        }
+      })
+      .catch((error) => {
+        if (active) setNotice({ type: "error", message: error.message });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setProfile((current) => ({ ...current, [name]: value }));
   };
 
-  const handleSave = (e) => {
-    e.preventDefault();
-    localStorage.setItem("currentUser", JSON.stringify(user));
-    alert("Profile updated successfully!");
+  const startEditing = () => {
+    setEditing(false);
+    navigate(location.pathname, { replace: true, state: { profileAction: "edit" } });
+  };
+
+  const handleSave = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setNotice(null);
+
+    try {
+      const result = await requestApi("/auth/profile", {
+        method: "PUT",
+        body: {
+          name: profile.name.trim(),
+          mobileNumber: profile.phone.trim(),
+          email: profile.email.trim(),
+          address: profile.address.trim()
+        }
+      });
+      const user = result.data?.user;
+      if (!user) throw new Error("The server returned an invalid updated profile.");
+      const storedUser = JSON.parse(localStorage.getItem("currentUser") || "{}");
+      localStorage.setItem("currentUser", JSON.stringify({ ...storedUser, ...user }));
+      window.dispatchEvent(new CustomEvent("farmconnect:profile-updated", { detail: user }));
+      setProfile({
+        name: user.name || "",
+        phone: user.mobileNumber || "",
+        email: user.email || "",
+        address: user.address || ""
+      });
+      setEditing(false);
+      navigate(location.pathname, { replace: true, state: { profileAction: "view" } });
+      setNotice({ type: "success", message: result.message || "Profile updated successfully." });
+    } catch (error) {
+      setNotice({ type: "error", message: error.message });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <div className="customer-page">
-      <h1>My Profile</h1>
+      <h1>{profileAction === "settings" ? "Account Settings" : "My Profile"}</h1>
 
-      <form className="customer-profile-form" onSubmit={handleSave}>
-        <label>Name</label>
-        <input
-          name="name"
-          value={user.name || ""}
-          onChange={handleChange}
-        />
+      {notice && (
+        <p role={notice.type === "error" ? "alert" : "status"}>
+          {notice.message}
+        </p>
+      )}
 
-        <label>Email</label>
-        <input
-          name="email"
-          type="email"
-          value={user.email || ""}
-          onChange={handleChange}
-        />
+      {loading ? (
+        <p>Loading profile...</p>
+      ) : (
+        <form className="customer-profile-form" onSubmit={handleSave}>
+          <label htmlFor="customer-profile-name">Name</label>
+          <input
+            id="customer-profile-name"
+            name="name"
+            value={profile.name}
+            onChange={handleChange}
+            maxLength={100}
+            required
+            disabled={!isEditing || saving}
+          />
 
-        <label>Phone</label>
-        <input
-          name="phone"
-          value={user.phone || ""}
-          onChange={handleChange}
-        />
+          <label htmlFor="customer-profile-phone">Phone Number</label>
+          <input
+            id="customer-profile-phone"
+            name="phone"
+            value={profile.phone}
+            onChange={handleChange}
+            maxLength={25}
+            required
+            disabled={!isEditing || saving}
+          />
 
-        <label>Address</label>
-        <textarea
-          name="address"
-          value={user.address || ""}
-          onChange={handleChange}
-        />
+          <label htmlFor="customer-profile-email">Email</label>
+          <input
+            id="customer-profile-email"
+            name="email"
+            type="email"
+            value={profile.email}
+            onChange={handleChange}
+            maxLength={254}
+            required
+            disabled={!isEditing || saving}
+          />
 
-        <button type="submit">Save Profile</button>
-      </form>
+          <label htmlFor="customer-profile-address">Address</label>
+          <textarea
+            id="customer-profile-address"
+            name="address"
+            value={profile.address}
+            onChange={handleChange}
+            maxLength={500}
+            disabled={!isEditing || saving}
+          />
+
+          {isEditing ? (
+            <button type="submit" disabled={saving}>
+              {saving ? "Saving..." : "Save Changes"}
+            </button>
+          ) : (
+            <button type="button" onClick={startEditing}>
+              Edit
+            </button>
+          )}
+        </form>
+      )}
     </div>
   );
 }

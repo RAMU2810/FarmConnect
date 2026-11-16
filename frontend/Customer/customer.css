@@ -45,9 +45,6 @@
   font-size: 14px;
 }
 
-.customer-logout:hover {
-  background: #b91c1c;
-}
 
 /* ================================
    CUSTOMER MAIN CONTENT
@@ -62,6 +59,11 @@
   background: white;
   padding: 20px 30px;
   box-shadow: 0 2px 8px #00000010;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
 .customer-header h2 {
@@ -121,34 +123,11 @@
   background: #dcfce7;
 }
 
-.customer-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-  margin-top: 25px;
-}
-
-.customer-stat-card,
 .customer-section {
   background: white;
   padding: 22px;
   border-radius: 10px;
   box-shadow: 0 2px 8px #00000010;
-}
-
-.customer-stat-card h3 {
-  font-size: 25px;
-}
-
-.customer-stat-card h2 {
-  color: #15803d;
-  font-size: 25px;
-  margin: 10px 0;
-}
-
-.customer-stat-card p {
-  color: #64748b;
-  font-size: 14px;
 }
 
 .customer-section {
@@ -415,6 +394,22 @@
   box-shadow: 0 2px 8px #00000010;
 }
 
+.cart-item-image {
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.cart-item-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f0fdf4;
+  font-size: 32px;
+}
+
 .cart-item h3 {
   color: #14532d;
   margin-bottom: 8px;
@@ -431,6 +426,30 @@
 
 .cart-item button:hover {
   background: #b91c1c;
+}
+
+.cart-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.cart-actions label {
+  display: grid;
+  gap: 5px;
+  color: #475569;
+  font-size: 13px;
+}
+
+.cart-actions input {
+  width: 90px;
+  padding: 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+}
+
+.cart-item .update-quantity-btn {
+  background: #15803d;
 }
 
 .customer-page > h2 {
@@ -459,6 +478,14 @@
   color: #64748b;
   font-size: 14px;
   margin: 8px 0;
+}
+
+.order-card .delete-order-btn {
+  background: #dc2626;
+}
+
+.order-card .delete-order-btn:hover {
+  background: #b91c1c;
 }
 
 /* ================================
@@ -532,10 +559,6 @@
     min-height: auto;
   }
 
-  .customer-stats {
-    grid-template-columns: 1fr;
-  }
-
   .customer-content {
     padding: 15px;
   }
@@ -574,6 +597,11 @@
   .cart-item {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .cart-actions {
+    flex-wrap: wrap;
+    width: 100%;
   }
 
   .customer-profile-form {

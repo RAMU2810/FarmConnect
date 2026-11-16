@@ -1,132 +1,176 @@
 import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { getApi, requestApi } from "../src/api";
 import "./worker.css";
 
-function WorkerProfile() {
-  const [profile, setProfile] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    address: "",
-    skills: ""
-  });
+const emptyProfile = { name: "", phone: "", email: "", address: "" };
 
-  const [message, setMessage] = useState("");
+function WorkerProfile() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [profile, setProfile] = useState(emptyProfile);
+  const [editing, setEditing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const profileAction = location.state?.profileAction;
+  const isEditing = profileAction === "edit" || (profileAction == null && editing);
 
   useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const response = await fetch(
-          "http://localhost:5000/api/workers/profile",
-          { credentials: "include" }
-        );
+    let active = true;
+    Promise.allSettled([getApi("/auth/profile"), getApi("/workers/my-profile")])
+      .then(([accountResult, workerResult]) => {
+        if (accountResult.status === "rejected") throw accountResult.reason;
+        const account = accountResult.value.data?.user;
+        if (!account) throw new Error("The server returned an invalid profile.");
 
-        if (!response.ok) {
-          throw new Error("Unable to fetch profile");
+        let worker = null;
+        if (workerResult.status === "fulfilled") {
+          worker = workerResult.value.data?.worker;
+          if (!worker?.id) throw new Error("The server returned an invalid worker profile.");
+        } else if (workerResult.reason.message !== "Create a worker profile before viewing it.") {
+          throw workerResult.reason;
         }
 
-        const data = await response.json();
-
-        setProfile({
-          name: data.name || "",
-          email: data.email || "",
-          phone: data.phone || "",
-          address: data.address || "",
-          skills: data.skills || ""
-        });
-      } catch (error) {
-        console.error(error);
-        setMessage("Unable to load profile.");
-      }
+        if (active) {
+          setProfile({
+            name: worker?.fullName || account.name || "",
+            phone: worker?.mobileNumber || account.mobileNumber || "",
+            email: account.email || "",
+            address: account.address || worker?.location || account.location || ""
+          });
+        }
+      })
+      .catch((error) => {
+        if (active) setNotice({ type: "error", message: error.message });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
     };
-
-    fetchProfile();
   }, []);
 
-  const handleChange = (e) => {
-    setProfile({
-      ...profile,
-      [e.target.name]: e.target.value
-    });
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setProfile((current) => ({ ...current, [name]: value }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const startEditing = () => {
+    setEditing(false);
+    navigate(location.pathname, { replace: true, state: { profileAction: "edit" } });
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setNotice(null);
 
     try {
-      const response = await fetch(
-        "http://localhost:5000/api/workers/profile",
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify(profile)
+      const result = await requestApi("/auth/profile", {
+        method: "PUT",
+        body: {
+          name: profile.name.trim(),
+          mobileNumber: profile.phone.trim(),
+          email: profile.email.trim(),
+          address: profile.address.trim()
         }
-      );
-
-      if (!response.ok) {
-        throw new Error("Unable to update profile");
-      }
-
-      setMessage("Profile updated successfully!");
+      });
+      const user = result.data?.user;
+      if (!user) throw new Error("The server returned an invalid updated profile.");
+      const storedUser = JSON.parse(localStorage.getItem("currentUser") || "{}");
+      localStorage.setItem("currentUser", JSON.stringify({ ...storedUser, ...user }));
+      window.dispatchEvent(new CustomEvent("farmconnect:profile-updated", { detail: user }));
+      setProfile({
+        name: user.name || "",
+        phone: user.mobileNumber || "",
+        email: user.email || "",
+        address: user.address || profile.address
+      });
+      setEditing(false);
+      navigate(location.pathname, { replace: true, state: { profileAction: "view" } });
+      setNotice({ type: "success", message: result.message || "Profile updated successfully." });
     } catch (error) {
-      console.error(error);
-      setMessage("Unable to update profile.");
+      setNotice({ type: "error", message: error.message });
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
     <div className="worker-page">
-      <h1>My Profile</h1>
+      <h1>{profileAction === "settings" ? "Account Settings" : "My Profile"}</h1>
       <p className="worker-subtitle">View and update your details.</p>
 
-      {message && <p className="worker-message">{message}</p>}
+      {notice && (
+        <p
+          className={`worker-message ${notice.type}`}
+          role={notice.type === "error" ? "alert" : "status"}
+        >
+          {notice.message}
+        </p>
+      )}
 
-      <form className="worker-profile-form" onSubmit={handleSubmit}>
-        <label>Full Name</label>
-        <input
-          name="name"
-          value={profile.name}
-          onChange={handleChange}
-          placeholder="Enter your name"
-          required
-        />
+      {loading ? (
+        <p>Loading profile...</p>
+      ) : (
+        <form className="worker-profile-form" onSubmit={handleSubmit}>
+          <label htmlFor="worker-profile-name">Name</label>
+          <input
+            id="worker-profile-name"
+            name="name"
+            value={profile.name}
+            onChange={handleChange}
+            maxLength={100}
+            required
+            disabled={!isEditing || saving}
+          />
 
-        <label>Email</label>
-        <input
-          type="email"
-          name="email"
-          value={profile.email}
-          onChange={handleChange}
-          placeholder="Enter your email"
-          required
-        />
+          <label htmlFor="worker-profile-phone">Phone Number</label>
+          <input
+            id="worker-profile-phone"
+            name="phone"
+            value={profile.phone}
+            onChange={handleChange}
+            maxLength={25}
+            required
+            disabled={!isEditing || saving}
+          />
 
-        <label>Phone Number</label>
-        <input
-          name="phone"
-          value={profile.phone}
-          onChange={handleChange}
-          placeholder="Enter phone number"
-        />
+          <label htmlFor="worker-profile-email">Email</label>
+          <input
+            id="worker-profile-email"
+            type="email"
+            name="email"
+            value={profile.email}
+            onChange={handleChange}
+            maxLength={254}
+            required
+            disabled={!isEditing || saving}
+          />
 
-        <label>Address</label>
-        <textarea
-          name="address"
-          value={profile.address}
-          onChange={handleChange}
-          placeholder="Enter your address"
-        />
+          <label htmlFor="worker-profile-address">Address</label>
+          <textarea
+            id="worker-profile-address"
+            name="address"
+            value={profile.address}
+            onChange={handleChange}
+            maxLength={500}
+            disabled={!isEditing || saving}
+          />
 
-        <label>Skills</label>
-        <input
-          name="skills"
-          value={profile.skills}
-          onChange={handleChange}
-          placeholder="Example: Harvesting, planting"
-        />
-
-        <button type="submit">Update Profile</button>
-      </form>
+          {isEditing ? (
+            <button type="submit" disabled={saving}>
+              {saving ? "Saving..." : "Save Changes"}
+            </button>
+          ) : (
+            <button type="button" onClick={startEditing}>
+              Edit
+            </button>
+          )}
+        </form>
+      )}
     </div>
   );
 }

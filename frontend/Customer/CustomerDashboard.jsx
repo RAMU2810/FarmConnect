@@ -24,23 +24,29 @@ function CustomerDashboard() {
         </button>
       </div>
 
-      <div className="customer-stats">
-        <div className="customer-stat-card">
-          <h3>🛒</h3>
-          <h2>0</h2>
-          <p>Cart Items</p>
+      <div className="dashboard-stat-grid">
+        <div className="dashboard-stat-card">
+          <div className="dashboard-stat-card-heading">
+            <span className="dashboard-stat-label">Cart Items</span>
+            <span className="dashboard-stat-icon" aria-hidden="true">🛒</span>
+          </div>
+          <h2 className="dashboard-stat-value">0</h2>
         </div>
 
-        <div className="customer-stat-card">
-          <h3>📦</h3>
-          <h2>0</h2>
-          <p>Total Orders</p>
+        <div className="dashboard-stat-card">
+          <div className="dashboard-stat-card-heading">
+            <span className="dashboard-stat-label">Total Orders</span>
+            <span className="dashboard-stat-icon" aria-hidden="true">📦</span>
+          </div>
+          <h2 className="dashboard-stat-value">0</h2>
         </div>
 
-        <div className="customer-stat-card">
-          <h3>❤️</h3>
-          <h2>0</h2>
-          <p>Favorite Products</p>
+        <div className="dashboard-stat-card">
+          <div className="dashboard-stat-card-heading">
+            <span className="dashboard-stat-label">Favorite Products</span>
+            <span className="dashboard-stat-icon" aria-hidden="true">❤️</span>
+          </div>
+          <h2 className="dashboard-stat-value">0</h2>
         </div>
       </div>
 

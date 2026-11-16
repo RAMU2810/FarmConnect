@@ -1,166 +1,185 @@
-
 import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { getApi, requestApi } from "../src/api";
 import "./farmer.css";
 
-function MyProfile() {
-  const [profile, setProfile] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    farmName: "",
-    address: "",
-    city: "",
-    state: "",
-    pincode: ""
-  });
+const emptyProfile = {
+  name: "",
+  phone: "",
+  email: "",
+  farmLocation: "",
+  farmSize: ""
+};
 
-  const [message, setMessage] = useState("");
+function MyProfile() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [profile, setProfile] = useState(emptyProfile);
+  const [editing, setEditing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const profileAction = location.state?.profileAction;
+  const isEditing = profileAction === "edit" || (profileAction == null && editing);
 
   useEffect(() => {
-    const savedProfile = JSON.parse(
-      localStorage.getItem("farmerProfile") || "{}"
-    );
-
-    const currentUser = JSON.parse(
-      localStorage.getItem("currentUser") || "{}"
-    );
-
-    setProfile((previous) => ({
-      ...previous,
-      ...savedProfile,
-      name: savedProfile.name || currentUser.name || "",
-      email: savedProfile.email || currentUser.email || ""
-    }));
+    let active = true;
+    getApi("/auth/profile")
+      .then((result) => {
+        const user = result.data?.user;
+        if (!user) throw new Error("The server returned an invalid profile.");
+        if (active) {
+          setProfile({
+            name: user.name || "",
+            phone: user.mobileNumber || "",
+            email: user.email || "",
+            farmLocation: user.location || "",
+            farmSize: user.farmSize || ""
+          });
+        }
+      })
+      .catch((error) => {
+        if (active) setNotice({ type: "error", message: error.message });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const handleChange = (e) => {
-    setProfile({
-      ...profile,
-      [e.target.name]: e.target.value
-    });
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setProfile((current) => ({ ...current, [name]: value }));
   };
 
-  const saveProfile = (e) => {
-    e.preventDefault();
+  const startEditing = () => {
+    setEditing(false);
+    navigate(location.pathname, { replace: true, state: { profileAction: "edit" } });
+  };
 
-    if (!/^\d{10}$/.test(profile.phone)) {
-      setMessage("Enter a valid 10-digit phone number.");
-      return;
+  const handleSave = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setNotice(null);
+
+    try {
+      const result = await requestApi("/auth/profile", {
+        method: "PUT",
+        body: {
+          name: profile.name.trim(),
+          mobileNumber: profile.phone.trim(),
+          email: profile.email.trim(),
+          location: profile.farmLocation.trim(),
+          farmSize: profile.farmSize.trim()
+        }
+      });
+      const user = result.data?.user;
+      if (!user) throw new Error("The server returned an invalid updated profile.");
+      const storedUser = JSON.parse(localStorage.getItem("currentUser") || "{}");
+      localStorage.setItem("currentUser", JSON.stringify({ ...storedUser, ...user }));
+      window.dispatchEvent(new CustomEvent("farmconnect:profile-updated", { detail: user }));
+      setProfile({
+        name: user.name || "",
+        phone: user.mobileNumber || "",
+        email: user.email || "",
+        farmLocation: user.location || "",
+        farmSize: user.farmSize || ""
+      });
+      setEditing(false);
+      navigate(location.pathname, { replace: true, state: { profileAction: "view" } });
+      setNotice({ type: "success", message: result.message || "Profile updated successfully." });
+    } catch (error) {
+      setNotice({ type: "error", message: error.message });
+    } finally {
+      setSaving(false);
     }
-
-    if (profile.pincode && !/^\d{6}$/.test(profile.pincode)) {
-      setMessage("Enter a valid 6-digit PIN code.");
-      return;
-    }
-
-    if (!/^\S+@\S+\.\S+$/.test(profile.email)) {
-      setMessage("Enter a valid email address.");
-      return;
-    }
-
-    localStorage.setItem("farmerProfile", JSON.stringify(profile));
-
-    const currentUser = JSON.parse(
-      localStorage.getItem("currentUser") || "{}"
-    );
-
-    localStorage.setItem(
-      "currentUser",
-      JSON.stringify({
-        ...currentUser,
-        name: profile.name,
-        email: profile.email
-      })
-    );
-
-    setMessage("Profile updated successfully!");
   };
 
   return (
     <div className="farmer-page">
-      <h2>My Profile</h2>
+      <h2>{profileAction === "settings" ? "Account Settings" : "My Profile"}</h2>
       <p className="page-description">
         Update your personal and farm information.
       </p>
 
-      <form className="farmer-form" onSubmit={saveProfile}>
-        <label>Farmer Name</label>
-        <input
-          name="name"
-          value={profile.name}
-          onChange={handleChange}
-          required
-          placeholder="Enter your name"
-        />
+      {notice && (
+        <p className={`profile-message ${notice.type}`} role={notice.type === "error" ? "alert" : "status"}>
+          {notice.message}
+        </p>
+      )}
 
-        <label>Email Address</label>
-        <input
-          type="email"
-          name="email"
-          value={profile.email}
-          onChange={handleChange}
-          required
-          placeholder="Enter email"
-        />
+      {loading ? (
+        <p>Loading profile...</p>
+      ) : (
+        <form className="farmer-form" onSubmit={handleSave}>
+          <label htmlFor="farmer-profile-name">Name</label>
+          <input
+            id="farmer-profile-name"
+            name="name"
+            value={profile.name}
+            onChange={handleChange}
+            maxLength={100}
+            required
+            disabled={!isEditing || saving}
+          />
 
-        <label>Phone Number</label>
-        <input
-          name="phone"
-          value={profile.phone}
-          onChange={handleChange}
-          maxLength="10"
-          required
-          placeholder="10-digit phone number"
-        />
+          <label htmlFor="farmer-profile-phone">Phone Number</label>
+          <input
+            id="farmer-profile-phone"
+            name="phone"
+            value={profile.phone}
+            onChange={handleChange}
+            maxLength={25}
+            required
+            disabled={!isEditing || saving}
+          />
 
-        <label>Farm Name</label>
-        <input
-          name="farmName"
-          value={profile.farmName}
-          onChange={handleChange}
-          placeholder="Enter farm name"
-        />
+          <label htmlFor="farmer-profile-email">Email</label>
+          <input
+            id="farmer-profile-email"
+            type="email"
+            name="email"
+            value={profile.email}
+            onChange={handleChange}
+            maxLength={254}
+            required
+            disabled={!isEditing || saving}
+          />
 
-        <label>Address</label>
-        <textarea
-          name="address"
-          value={profile.address}
-          onChange={handleChange}
-          rows="3"
-          placeholder="Enter address"
-        />
+          <label htmlFor="farmer-profile-location">Farm Location</label>
+          <input
+            id="farmer-profile-location"
+            name="farmLocation"
+            value={profile.farmLocation}
+            onChange={handleChange}
+            maxLength={100}
+            disabled={!isEditing || saving}
+          />
 
-        <label>City</label>
-        <input
-          name="city"
-          value={profile.city}
-          onChange={handleChange}
-          placeholder="Enter city"
-        />
+          <label htmlFor="farmer-profile-size">Farm Size</label>
+          <input
+            id="farmer-profile-size"
+            name="farmSize"
+            value={profile.farmSize}
+            onChange={handleChange}
+            maxLength={500}
+            placeholder="For example, 5 acres"
+            disabled={!isEditing || saving}
+          />
 
-        <label>State</label>
-        <input
-          name="state"
-          value={profile.state}
-          onChange={handleChange}
-          placeholder="Enter state"
-        />
-
-        <label>PIN Code</label>
-        <input
-          name="pincode"
-          value={profile.pincode}
-          onChange={handleChange}
-          maxLength="6"
-          placeholder="6-digit PIN code"
-        />
-
-        {message && <p className="profile-message">{message}</p>}
-
-        <button type="submit" className="primary-btn">
-          Save Profile
-        </button>
-      </form>
+          {isEditing ? (
+            <button type="submit" className="primary-btn" disabled={saving}>
+              {saving ? "Saving..." : "Save Changes"}
+            </button>
+          ) : (
+            <button type="button" className="primary-btn" onClick={startEditing}>
+              Edit
+            </button>
+          )}
+        </form>
+      )}
     </div>
   );
 }

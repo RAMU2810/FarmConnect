@@ -1,11 +1,23 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { getApi, patchApi, postApi, resolveImageUrl } from "../src/api";
 import "./farmer.css";
+
+const fromProduce = (item) => ({
+  name: item.produceName,
+  category: item.category,
+  quantity: item.quantity,
+  unit: item.unit,
+  price: item.expectedPrice,
+  description: item.description || "",
+  image: resolveImageUrl(item.imageUrl)
+});
 
 function AddProduct() {
   const navigate = useNavigate();
   const { id } = useParams();
+  const [imageFile, setImageFile] = useState(null);
 
   const [product, setProduct] = useState({
     name: "",
@@ -18,17 +30,27 @@ function AddProduct() {
   });
 
   useEffect(() => {
-    if (id) {
-      const products = JSON.parse(
-        localStorage.getItem("farmerProducts") || "[]"
-      );
-      const selected = products.find((item) => item.id === Number(id));
+    if (!id) return undefined;
 
-      if (selected) {
-        setProduct(selected);
-      }
-    }
-  }, [id]);
+    let active = true;
+    getApi(`/produce/${encodeURIComponent(id)}`)
+      .then(({ produce }) => {
+        if (active) {
+          setProduct(fromProduce(produce));
+          setImageFile(null);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          alert(error.message);
+          navigate("/farmer/products");
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [id, navigate]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -40,8 +62,8 @@ function AddProduct() {
 
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      alert("Please select an image file.");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      alert("Please select a JPG, PNG, or WEBP image.");
       return;
     }
 
@@ -54,12 +76,13 @@ function AddProduct() {
 
     reader.onloadend = () => {
       setProduct({ ...product, image: reader.result });
+      setImageFile(file);
     };
 
     reader.readAsDataURL(file);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (
@@ -78,34 +101,41 @@ function AddProduct() {
       return;
     }
 
-    const products = JSON.parse(
-      localStorage.getItem("farmerProducts") || "[]"
-    );
-
-    if (id) {
-      const updated = products.map((item) =>
-        item.id === Number(id) ? { ...product, id: Number(id) } : item
-      );
-
-      localStorage.setItem("farmerProducts", JSON.stringify(updated));
-      alert("Product updated successfully!");
-    } else {
-      const newProduct = {
-        ...product,
-        id: Date.now(),
-        quantity: Number(product.quantity),
-        price: Number(product.price)
-      };
-
-      localStorage.setItem(
-        "farmerProducts",
-        JSON.stringify([...products, newProduct])
-      );
-
-      alert("Product added successfully!");
+    const savedUser = JSON.parse(localStorage.getItem("currentUser") || "{}");
+    const savedProfile = JSON.parse(localStorage.getItem("farmerProfile") || "{}");
+    const location = [
+      savedUser.location,
+      savedProfile.city,
+      savedProfile.state,
+      savedProfile.address
+    ].filter((part) => typeof part === "string" && part.trim()).join(", ");
+    const fields = {
+      produceName: product.name.trim(),
+      category: product.category,
+      quantity: Number(product.quantity),
+      unit: product.unit,
+      expectedPrice: Number(product.price),
+      description: product.description.trim(),
+      location
+    };
+    const body = imageFile ? new FormData() : fields;
+    if (imageFile) {
+      Object.entries(fields).forEach(([key, value]) => body.append(key, value));
+      body.append("image", imageFile);
     }
 
-    navigate("/farmer/products");
+    try {
+      if (id) {
+        await patchApi(`/produce/${encodeURIComponent(id)}`, body);
+        alert("Product updated successfully!");
+      } else {
+        await postApi("/produce", body);
+        alert("Product added successfully!");
+      }
+      navigate("/farmer/products");
+    } catch (error) {
+      alert(error.message);
+    }
   };
 
   return (

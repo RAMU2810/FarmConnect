@@ -60,6 +60,11 @@
   background: white;
   padding: 20px 30px;
   box-shadow: 0 2px 8px #00000010;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
 .equipment-header h2 {
@@ -112,30 +117,6 @@
   border-radius: 7px;
   cursor: pointer;
   font-weight: bold;
-}
-
-.equipment-stats {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 18px;
-  margin-top: 25px;
-}
-
-.equipment-stat-card {
-  background: white;
-  padding: 23px;
-  border-radius: 10px;
-  box-shadow: 0 2px 8px #00000010;
-}
-
-.equipment-stat-card h3 {
-  font-size: 28px;
-  color: #15803d;
-  margin-bottom: 8px;
-}
-
-.equipment-stat-card p {
-  color: #64748b;
 }
 
 .equipment-section {
@@ -218,14 +199,25 @@
   resize: vertical;
 }
 
+.equipment-image-preview {
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.equipment-form .equipment-image-remove {
+  width: auto;
+  padding: 0;
+}
+
 .equipment-filters {
   display: flex;
   gap: 15px;
   margin-bottom: 25px;
 }
 
-.equipment-filters input,
-.equipment-filters select {
+.equipment-filters input {
   padding: 11px;
   border: 1px solid #cbd5e1;
   border-radius: 7px;
@@ -238,12 +230,15 @@
 
 .equipment-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
   gap: 20px;
   margin-top: 20px;
 }
 
 .equipment-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   background: white;
   border-radius: 10px;
   overflow: hidden;
@@ -266,6 +261,9 @@
 }
 
 .equipment-card-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   padding: 18px;
 }
 
@@ -281,13 +279,52 @@
   line-height: 1.5;
 }
 
+.equipment-availability-status {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.equipment-availability-status.available {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.equipment-availability-status.booked {
+  background: #b2beb5;
+  color: #36454f;
+}
+
 .equipment-card-info button {
   width: 100%;
   margin-top: 10px;
 }
 
+.equipment-card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.equipment-card-actions button {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  margin-top: 0;
+}
+
+.equipment-card-info > button:first-of-type {
+  margin-top: auto;
+}
+
 .equipment-card-info .equipment-delete {
   background: #dc2626;
+}
+
+.equipment-card-info .equipment-delete:hover {
+  background: #b91c1c;
 }
 
 .equipment-search-owner {
@@ -311,6 +348,11 @@
   padding: 12px;
   border-radius: 7px;
   margin: 15px 0;
+}
+
+.equipment-message.equipment-action-error {
+  background: #fee2e2;
+  color: #991b1b;
 }
 
 .equipment-empty {
@@ -360,6 +402,149 @@
   padding: 0 8px;
 }
 
+.equipment-calendar {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.equipment-calendar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  color: #166534;
+}
+
+.equipment-request-form .equipment-calendar-heading button {
+  width: auto;
+  padding: 5px 12px;
+  background: transparent;
+  color: #166534;
+  font-size: 20px;
+}
+
+.equipment-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.equipment-calendar-weekdays {
+  margin-bottom: 5px;
+  color: #64748b;
+  font-size: 12px;
+  text-align: center;
+}
+
+.equipment-calendar-blank {
+  min-height: 34px;
+}
+
+.equipment-request-form .equipment-calendar-day {
+  min-width: 0;
+  padding: 7px 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  font-size: 13px;
+}
+
+.equipment-request-form .equipment-calendar-day-available {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #86efac;
+}
+
+.equipment-request-form .equipment-calendar-day-booked,
+.equipment-request-form .equipment-calendar-day-unavailable {
+  background: #e2e8f0;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+.equipment-request-form .equipment-calendar-day-selected {
+  background: #15803d;
+  border-color: #166534;
+  color: white;
+}
+
+.equipment-calendar-legend {
+  display: flex;
+  gap: 18px;
+  margin-top: 12px;
+  color: #475569;
+  font-size: 12px;
+}
+
+.equipment-calendar-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.equipment-calendar-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.equipment-legend-available {
+  background: #86efac;
+}
+
+.equipment-legend-booked {
+  background: #cbd5e1;
+}
+
+.equipment-time-selection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.equipment-time-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.equipment-request-form .equipment-time-slot {
+  min-width: 0;
+  padding: 8px 3px;
+  font-size: 12px;
+}
+
+.equipment-request-form .equipment-time-slot-available {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.equipment-request-form .equipment-time-slot-booked {
+  background: #e2e8f0;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+.equipment-request-form .equipment-time-slot-unavailable {
+  background: #e2e8f0;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+.equipment-request-form .equipment-time-slot-selected {
+  background: #15803d;
+  color: white;
+}
+
+.equipment-slot-hint {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.equipment-booking-error {
+  color: #b91c1c;
+}
+
 @media (max-width: 768px) {
   .equipment-layout {
     flex-direction: column;
@@ -378,13 +563,13 @@
     padding: 15px;
   }
 
-  .equipment-stats {
-    grid-template-columns: 1fr;
-  }
-
   .equipment-filters,
   .equipment-search-owner {
     flex-direction: column;
+  }
+
+  .equipment-time-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .equipment-header {

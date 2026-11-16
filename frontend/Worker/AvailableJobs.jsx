@@ -1,56 +1,52 @@
 import { useEffect, useState } from "react";
+import { getApi, postApi } from "../src/api";
 import "./worker.css";
 
 function AvailableJobs() {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState("");
+  const [notice, setNotice] = useState(null);
+  const [applyingTo, setApplyingTo] = useState("");
 
   const fetchJobs = async () => {
-    try {
-      const response = await fetch(
-        "http://localhost:5000/api/jobs/available",
-        { credentials: "include" }
-      );
-
-      if (!response.ok) {
-        throw new Error("Unable to fetch jobs");
-      }
-
-      const data = await response.json();
-      setJobs(data);
-    } catch (error) {
-      console.error(error);
-      setMessage("Unable to load jobs. Please try again.");
-    } finally {
-      setLoading(false);
+    const result = await getApi("/jobs/available");
+    if (!Array.isArray(result.data?.jobs)) {
+      throw new Error("The server returned an invalid jobs list.");
     }
+    setJobs(result.data.jobs);
   };
 
   useEffect(() => {
-    fetchJobs();
+    let active = true;
+    getApi("/jobs/available")
+      .then((result) => {
+        if (!Array.isArray(result.data?.jobs)) {
+          throw new Error("The server returned an invalid jobs list.");
+        }
+        if (active) setJobs(result.data.jobs);
+      })
+      .catch((error) => {
+        if (active) setNotice({ type: "error", message: error.message });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const applyForJob = async (jobId) => {
+    setApplyingTo(jobId);
+    setNotice(null);
     try {
-      const response = await fetch(
-        `http://localhost:5000/api/jobs/${jobId}/apply`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include"
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error("Application failed");
-      }
-
-      setMessage("Successfully applied for the job!");
-      fetchJobs();
+      await postApi(`/jobs/${jobId}/applications`, {});
+      await fetchJobs();
+      setNotice({ type: "success", message: "Your application was submitted." });
     } catch (error) {
-      console.error(error);
-      setMessage("Unable to apply. Please try again.");
+      setNotice({ type: "error", message: error.message });
+    } finally {
+      setApplyingTo("");
     }
   };
 
@@ -58,10 +54,14 @@ function AvailableJobs() {
     <div className="worker-page">
       <h1>Available Jobs</h1>
       <p className="worker-subtitle">
-        Explore farming jobs posted by farmers.
+        Explore agricultural opportunities posted by farmers.
       </p>
 
-      {message && <p className="worker-message">{message}</p>}
+      {notice && (
+        <p className={`worker-message ${notice.type}`} role={notice.type === "error" ? "alert" : "status"}>
+          {notice.message}
+        </p>
+      )}
 
       {loading ? (
         <p>Loading jobs...</p>
@@ -69,27 +69,28 @@ function AvailableJobs() {
         <p className="worker-empty">No available jobs at the moment.</p>
       ) : (
         <div className="worker-job-grid">
-          {jobs.map(job => (
-            <div className="worker-job-card" key={job.id || job._id}>
-              <h3>{job.title || job.jobTitle}</h3>
-
-              <p><strong>Farmer:</strong> {job.farmerName || "Farmer"}</p>
-              <p><strong>Location:</strong> {job.location || "Not specified"}</p>
-              <p><strong>Category:</strong> {job.category || "General"}</p>
-              <p><strong>Workers Needed:</strong> {job.workersNeeded ?? "Not specified"}</p>
-              <p><strong>Payment:</strong> ₹{job.payment ?? job.salary ?? "Not specified"}</p>
-
-              <p className="worker-description">
-                {job.description || "No description available."}
-              </p>
-
+          {jobs.map((job) => (
+            <article className="worker-job-card" key={job.id}>
+              <span className="worker-job-category">{job.category}</span>
+              <h3>{job.title}</h3>
+              <p><strong>Farmer:</strong> {job.farmerName}</p>
+              <p><strong>Location:</strong> {job.location}</p>
+              <p><strong>Salary:</strong> ₹{job.salaryPerDay.toLocaleString("en-IN")} / day</p>
+              <p><strong>Workers needed:</strong> {job.workersRequired}</p>
+              <p><strong>Duration:</strong> {job.duration}</p>
+              <p><strong>Start date:</strong> {new Date(`${job.startDate}T00:00:00`).toLocaleDateString("en-IN")}</p>
+              <p><strong>Contact:</strong> {job.contactInformation}</p>
+              <p className="worker-description">{job.description}</p>
+              <div className="worker-job-skills">
+                {job.skills.map((skill) => <span key={skill}>{skill}</span>)}
+              </div>
               <button
-                onClick={() => applyForJob(job.id || job._id)}
-                disabled={job.applied}
+                onClick={() => applyForJob(job.id)}
+                disabled={job.applied || applyingTo === job.id}
               >
-                {job.applied ? "Applied" : "Apply for Job"}
+                {job.applied ? "Applied" : applyingTo === job.id ? "Applying..." : "Apply for Job"}
               </button>
-            </div>
+            </article>
           ))}
         </div>
       )}

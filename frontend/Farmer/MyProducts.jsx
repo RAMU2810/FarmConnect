@@ -1,27 +1,54 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { deleteApi, getApi, resolveImageUrl } from "../src/api";
 import "./farmer.css";
+
+const fromProduce = (item) => ({
+  ...item,
+  name: item.produceName,
+  price: item.expectedPrice,
+  image: resolveImageUrl(item.imageUrl)
+});
 
 function MyProducts() {
   const navigate = useNavigate();
   const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const saved = JSON.parse(
-      localStorage.getItem("farmerProducts") || "[]"
-    );
-    setProducts(saved);
+    let active = true;
+    getApi("/produce/mine")
+      .then(({ produce }) => {
+        if (!Array.isArray(produce)) {
+          throw new Error("The server returned an invalid product list.");
+        }
+        if (active) setProducts(produce.map(fromProduce));
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const deleteProduct = (id) => {
+  const deleteProduct = async (id) => {
     if (!window.confirm("Are you sure you want to delete this product?")) {
       return;
     }
 
-    const updated = products.filter((item) => item.id !== id);
-    setProducts(updated);
-    localStorage.setItem("farmerProducts", JSON.stringify(updated));
+    try {
+      await deleteApi(`/produce/${encodeURIComponent(id)}`);
+      setProducts((current) => current.filter((item) => item.id !== id));
+    } catch (requestError) {
+      alert(requestError.message);
+    }
   };
 
   return (
@@ -40,7 +67,14 @@ function MyProducts() {
         </button>
       </div>
 
-      {products.length === 0 ? (
+      {loading ? (
+        <p>Loading products...</p>
+      ) : error ? (
+        <div className="empty-state">
+          <h3>Unable to load products</h3>
+          <p>{error}</p>
+        </div>
+      ) : products.length === 0 ? (
         <div className="empty-state">
           <h3>No products added yet</h3>
           <p>Add your first crop to get started.</p>

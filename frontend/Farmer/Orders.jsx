@@ -1,84 +1,138 @@
-
 import { useEffect, useState } from "react";
+import { getApi, patchApi } from "../src/api";
 import "./farmer.css";
 
-const sampleOrders = [
-  {
-    id: "FC1001",
-    customer: "Rahul Kumar",
-    product: "Fresh Tomatoes",
-    quantity: "20 Kg",
-    amount: 1000,
-    date: "10 Nov 2026",
-    status: "Pending"
-  },
-  {
-    id: "FC1002",
-    customer: "Priya Sharma",
-    product: "Organic Rice",
-    quantity: "50 Kg",
-    amount: 2500,
-    date: "09 Nov 2026",
-    status: "Processing"
-  },
-  {
-    id: "FC1003",
-    customer: "Arun Reddy",
-    product: "Fresh Onions",
-    quantity: "15 Kg",
-    amount: 750,
-    date: "08 Nov 2026",
-    status: "Delivered"
-  }
-];
+const farmerStatusTransitions = {
+  Pending: ["Confirmed", "Cancelled"],
+  Confirmed: ["Processing", "Cancelled"],
+  Processing: ["Shipped"],
+  Shipped: [],
+  Delivered: [],
+  Cancelled: []
+};
+
+const formatCurrency = (amount) => amount.toLocaleString("en-IN", {
+  maximumFractionDigits: 2
+});
 
 function Orders() {
   const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState(null);
+  const [updatingOrderId, setUpdatingOrderId] = useState("");
 
   useEffect(() => {
-    const saved = localStorage.getItem("farmerOrders");
+    let active = true;
+    let requestInFlight = false;
 
-    if (saved) {
-      setOrders(JSON.parse(saved));
-    } else {
-      localStorage.setItem("farmerOrders", JSON.stringify(sampleOrders));
-      setOrders(sampleOrders);
-    }
+    const refreshOrders = async () => {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      try {
+        const result = await getApi("/orders/farmer");
+        if (
+          !Array.isArray(result?.orders) ||
+          !result.orders.every((order) =>
+            typeof order?.id === "string" &&
+            typeof order.status === "string" &&
+            typeof order.produceName === "string" &&
+            typeof order.customerName === "string" &&
+            typeof order.createdAt === "string" &&
+            Number.isFinite(order.quantity) &&
+            Number.isFinite(order.totalPrice)
+          )
+        ) {
+          throw new Error("The server returned an invalid order list.");
+        }
+        if (active) {
+          setOrders(result.orders);
+          setError("");
+        }
+      } catch (requestError) {
+        if (active) {
+          setOrders([]);
+          setError(requestError.message);
+        }
+      } finally {
+        requestInFlight = false;
+        if (active) setLoading(false);
+      }
+    };
+
+    refreshOrders();
+    const intervalId = window.setInterval(refreshOrders, 5000);
+    window.addEventListener("focus", refreshOrders);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshOrders);
+    };
   }, []);
 
-  const updateStatus = (id, status) => {
-    const updated = orders.map((order) =>
-      order.id === id ? { ...order, status } : order
-    );
-
-    setOrders(updated);
-    localStorage.setItem("farmerOrders", JSON.stringify(updated));
+  const updateStatus = async (order, status) => {
+    setUpdatingOrderId(order.id);
+    setNotice(null);
+    try {
+      const result = await patchApi(`/orders/${encodeURIComponent(order.id)}/status`, {
+        status
+      });
+      if (result?.order?.id !== order.id || typeof result.order.status !== "string") {
+        throw new Error("The server returned an invalid updated order.");
+      }
+      setOrders((currentOrders) => currentOrders.map((currentOrder) =>
+        currentOrder.id === order.id
+          ? { ...currentOrder, ...result.order }
+          : currentOrder
+      ));
+      setNotice({ type: "success", message: "Order status updated successfully." });
+    } catch (requestError) {
+      setNotice({ type: "error", message: requestError.message });
+    } finally {
+      setUpdatingOrderId("");
+    }
   };
 
-  const pending = orders.filter((o) => o.status === "Pending").length;
-  const processing = orders.filter((o) => o.status === "Processing").length;
-  const delivered = orders.filter((o) => o.status === "Delivered").length;
+  const pending = orders.filter((order) => order.status === "Pending").length;
+  const processing = orders.filter((order) => order.status === "Processing").length;
+  const delivered = orders.filter((order) => order.status === "Delivered").length;
+
+  const displayCount = (count) => {
+    if (loading) return "...";
+    if (error) return "—";
+    return count;
+  };
 
   return (
     <div className="farmer-page">
       <h2>Customer Orders</h2>
       <p className="page-description">View and manage customer orders.</p>
 
+      {error && <p className="orders-error" role="alert">{error}</p>}
+      {notice && (
+        <p
+          className={notice.type === "error" ? "orders-error" : "profile-message"}
+          role={notice.type === "error" ? "alert" : "status"}
+        >
+          {notice.message}
+        </p>
+      )}
+
       <div className="order-stats">
         <div className="order-stat">
-          <h3>{orders.length}</h3>
+          <h3>{displayCount(orders.length)}</h3>
           <p>Total Orders</p>
         </div>
         <div className="order-stat">
-          <h3>{pending}</h3>
+          <h3>{displayCount(pending)}</h3>
           <p>Pending</p>
         </div>
         <div className="order-stat">
-          <h3>{processing}</h3>
+          <h3>{displayCount(processing)}</h3>
           <p>Processing</p>
         </div>
         <div className="order-stat">
-          <h3>{delivered}</h3>
+          <h3>{displayCount(delivered)}</h3>
           <p>Delivered</p>
         </div>
       </div>
@@ -98,30 +152,38 @@ function Orders() {
           </thead>
 
           <tbody>
-            {orders.map((order) => (
-              <tr key={order.id}>
-                <td>{order.id}</td>
-                <td>{order.customer}</td>
-                <td>{order.product}</td>
-                <td>{order.quantity}</td>
-                <td>₹{order.amount}</td>
-                <td>{order.date}</td>
-                <td>
-                  <select
-                    className="status-select"
-                    value={order.status}
-                    onChange={(e) =>
-                      updateStatus(order.id, e.target.value)
-                    }
-                  >
-                    <option>Pending</option>
-                    <option>Processing</option>
-                    <option>Delivered</option>
-                    <option>Cancelled</option>
-                  </select>
-                </td>
-              </tr>
-            ))}
+            {loading ? (
+              <tr><td colSpan="7">Loading orders...</td></tr>
+            ) : error ? (
+              <tr><td colSpan="7">Orders are unavailable.</td></tr>
+            ) : orders.length === 0 ? (
+              <tr><td colSpan="7">No customer orders yet.</td></tr>
+            ) : orders.map((order) => {
+              const nextStatuses = farmerStatusTransitions[order.status] || [];
+              return (
+                <tr key={order.id}>
+                  <td>{order.orderNumber || order.id}</td>
+                  <td>{order.customerName}</td>
+                  <td>{order.produceName}</td>
+                  <td>{order.quantity}{order.unit ? ` ${order.unit}` : ""}</td>
+                  <td>₹{formatCurrency(order.totalPrice)}</td>
+                  <td>{new Date(order.createdAt).toLocaleDateString("en-IN")}</td>
+                  <td>
+                    <select
+                      className="status-select"
+                      value={order.status}
+                      disabled={updatingOrderId === order.id || nextStatuses.length === 0}
+                      onChange={(event) => updateStatus(order, event.target.value)}
+                    >
+                      <option value={order.status}>{order.status}</option>
+                      {nextStatuses.map((status) => (
+                        <option key={status} value={status}>{status}</option>
+                      ))}
+                    </select>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

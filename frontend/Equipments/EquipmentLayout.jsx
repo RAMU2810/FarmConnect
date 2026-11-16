@@ -1,8 +1,23 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import ProfileDropdown from "../components/ProfileDropdown";
+import NotificationBell from "../components/NotificationBell";
 import "./equipment.css";
 
 function EquipmentLayout() {
   const navigate = useNavigate();
+  const isEquipmentOwner = (() => {
+    try {
+      return JSON.parse(localStorage.getItem("currentUser") || "{}").role === "equipment_owner";
+    } catch {
+      return false;
+    }
+  })();
+
+  const handleLogout = () => {
+    localStorage.removeItem("currentUser");
+    localStorage.removeItem("authToken");
+    navigate("/login", { replace: true });
+  };
 
   return (
     <div className="equipment-layout">
@@ -15,19 +30,26 @@ function EquipmentLayout() {
           <NavLink to="/equipment/available">Available Equipment</NavLink>
           <NavLink to="/equipment/add">Add Equipment</NavLink>
           <NavLink to="/equipment/my-equipment">My Listings</NavLink>
+          {isEquipmentOwner && <NavLink to="/equipment/profile">Profile</NavLink>}
         </nav>
 
         <button
           className="equipment-home"
-          onClick={() => navigate("/")}
+          onClick={handleLogout}
         >
-          Back to Home
+          Logout
         </button>
       </aside>
 
       <main className="equipment-main">
         <header className="equipment-header">
           <h2>Equipment Marketplace</h2>
+          <div className="dashboard-header-actions">
+            <NotificationBell />
+            {isEquipmentOwner && (
+              <ProfileDropdown profilePath="/equipment/profile" onLogout={handleLogout} />
+            )}
+          </div>
         </header>
 
         <div className="equipment-content">
