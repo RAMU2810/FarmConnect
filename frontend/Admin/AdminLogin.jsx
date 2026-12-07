@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import "./admin.css";
 
 function AdminLogin() {
@@ -26,25 +26,33 @@ function AdminLogin() {
 
   return (
     <div className="admin-login-page">
-      <form className="admin-login-form" onSubmit={handleLogin}>
-        <h2>🌱 FarmConnect</h2>
+      <form className="admin-login-form compact-form" onSubmit={handleLogin}>
+        <h2><Link to="/" className="brand-link">🌱 FarmConnect</Link></h2>
         <h3>Admin Login</h3>
 
-        <input
-          type="email"
-          placeholder="Admin Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
+        <div className="form-field">
+          <label htmlFor="admin-login-email">Admin Email</label>
+          <input
+            id="admin-login-email"
+            type="email"
+            placeholder="Admin Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </div>
 
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
+        <div className="form-field">
+          <label htmlFor="admin-login-password">Password</label>
+          <input
+            id="admin-login-password"
+            type="password"
+            placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </div>
 
         <button type="submit">Login</button>
       </form>

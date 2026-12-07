@@ -13,6 +13,7 @@ function ForgotPassword() {
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
   const [resendSeconds, setResendSeconds] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (!resendSeconds) return undefined;
@@ -24,6 +25,8 @@ function ForgotPassword() {
 
   const sendOtp = async (e) => {
     e.preventDefault();
+    setIsSubmitting(true);
+    setMessage("");
     try {
       const result = await postApi("/auth/password/forgot", { email: email.trim() });
       setVerificationId(result.data.verificationId);
@@ -37,10 +40,15 @@ function ForgotPassword() {
     } catch (error) {
       setIsError(true);
       setMessage(error.message);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const resendOtp = async () => {
+    if (isSubmitting || resendSeconds > 0) return;
+    setIsSubmitting(true);
+    setMessage("");
     try {
       const result = await postApi("/auth/password/forgot", { email: email.trim() });
       setVerificationId(result.data.verificationId);
@@ -51,6 +59,8 @@ function ForgotPassword() {
     } catch (error) {
       setIsError(true);
       setMessage(error.message);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -73,6 +83,8 @@ function ForgotPassword() {
     }
 
     try {
+      setIsSubmitting(true);
+      setMessage("");
       const result = await postApi("/auth/password/reset", {
         verificationId,
         otp,
@@ -84,29 +96,38 @@ function ForgotPassword() {
     } catch (error) {
       setIsError(true);
       setMessage(error.message);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   return (
     <div className="forgot-container">
       <div className="forgot-card">
-        <div className="forgot-logo">🌱 FarmConnect</div>
+        <Link to="/" className="forgot-logo">🌱 FarmConnect</Link>
 
         {step === 1 && (
           <>
             <h2>Forgot Password?</h2>
             <p>Enter your email to receive a password reset code.</p>
 
-            <form onSubmit={sendOtp}>
-              <label>Email Address</label>
-              <input
-                type="email"
-                placeholder="Enter your registered email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-              <button type="submit">Send Reset Code</button>
+            <form className="compact-form" onSubmit={sendOtp}>
+              <div className="form-field form-field-wide">
+                <label htmlFor="forgot-email">Email Address</label>
+                <input
+                  id="forgot-email"
+                  type="email"
+                  placeholder="Enter your registered email"
+                  autoComplete="email"
+                  maxLength="254"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+              <button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? "Sending..." : "Send Reset Code"}
+              </button>
             </form>
           </>
         )}
@@ -115,52 +136,67 @@ function ForgotPassword() {
           <>
             <h2>Verify and Reset Password</h2>
             <p>Enter the code sent to your email and choose a new password.</p>
-            {!isError && message && <div className="step-message">{message}</div>}
+            {!isError && message && <div className="step-message" role="status">{message}</div>}
+            <p className="reset-email-help">
+              For privacy, we can&apos;t confirm whether an email is registered. Check the inbox and
+              spam folder for the verified FarmConnect email address. If you requested a code
+              recently, use the latest code.
+            </p>
 
-            <form onSubmit={resetPassword}>
-              <label htmlFor="reset-otp">Email verification code</label>
-              <input
-                id="reset-otp"
-                type="text"
-                placeholder="Enter 6-digit code"
-                maxLength="6"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                required
-              />
+            <form className="compact-form" onSubmit={resetPassword}>
+              <div className="form-field">
+                <label htmlFor="reset-otp">Email verification code</label>
+                <input
+                  id="reset-otp"
+                  type="text"
+                  placeholder="Enter 6-digit code"
+                  maxLength="6"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                  required
+                />
+              </div>
 
-              <label htmlFor="reset-password">New Password</label>
-              <input
-                id="reset-password"
-                type="password"
-                placeholder="Enter new password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
+              <div className="form-field">
+                <label htmlFor="reset-password">New Password</label>
+                <input
+                  id="reset-password"
+                  type="password"
+                  placeholder="Enter new password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </div>
 
-              <label htmlFor="confirm-password">Confirm Password</label>
-              <input
-                id="confirm-password"
-                type="password"
-                placeholder="Confirm new password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-              />
+              <div className="form-field form-field-wide">
+                <label htmlFor="confirm-password">Confirm Password</label>
+                <input
+                  id="confirm-password"
+                  type="password"
+                  placeholder="Confirm new password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                />
+              </div>
 
-              <button type="submit">Verify Code and Reset Password</button>
+              <button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? "Please wait..." : "Verify Code and Reset Password"}
+              </button>
             </form>
 
             <button
               className="back-button"
               onClick={resendOtp}
-              disabled={resendSeconds > 0}
+              disabled={isSubmitting || resendSeconds > 0}
               type="button"
             >
-              {resendSeconds > 0 ? `Resend code in ${resendSeconds}s` : "Resend Code"}
+              {isSubmitting
+                ? "Sending..."
+                : resendSeconds > 0 ? `Resend code in ${resendSeconds}s` : "Resend Code"}
             </button>
             <button
               className="back-button"
@@ -168,7 +204,12 @@ function ForgotPassword() {
               onClick={() => {
                 setStep(1);
                 setVerificationId("");
+                setOtp("");
+                setPassword("");
+                setConfirmPassword("");
+                setResendSeconds(0);
                 setMessage("");
+                setIsError(false);
               }}
             >
               Change Email

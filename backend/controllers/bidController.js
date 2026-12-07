@@ -3,8 +3,8 @@ import {
   filterRecords,
   findRecord,
   insertRecord,
+  reserveProduceInventory,
   updateRecord,
-  updateRecords,
   withTransaction
 } from '../data/repository.js';
 import { createNotification } from '../services/notificationService.js';
@@ -120,11 +120,7 @@ export const decideBid = async (req, res) => {
 
   if (req.body.status === 'accepted') {
     if (listing.status !== 'available') throw new AppError(409, 'This listing is no longer available.');
-    if (await findRecord('orders', (order) => order.produceId === listing.id)) {
-      throw new AppError(409, 'An order already exists for this listing.');
-    }
     bid.status = 'accepted';
-    listing.status = 'closed';
     const order = {
       id: randomUUID(),
       orderNumber: `FL-${randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()}`,
@@ -142,19 +138,12 @@ export const decideBid = async (req, res) => {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
-    const otherBids = await filterRecords('bids', (otherBid) =>
-      otherBid.produceId === listing.id &&
-      otherBid.status === 'pending' &&
-      otherBid.id !== bid.id
-    );
     const createdOrder = await withTransaction(async (session) => {
+      const reservedListing = await reserveProduceInventory(listing.id, bid.quantity, { session });
+      if (!reservedListing) {
+        throw new AppError(409, 'The listing no longer has enough stock for this offer.');
+      }
       await updateRecord('bids', bid.id, { status: bid.status }, { session });
-      await updateRecord('produceListings', listing.id, { status: listing.status }, { session });
-      await updateRecords('bids', (otherBid) =>
-        otherBid.produceId === listing.id &&
-        otherBid.status === 'pending' &&
-        otherBid.id !== bid.id,
-      { status: 'rejected' }, { session });
       const created = await insertRecord('orders', order, { session });
       await createNotification({
         recipientId: bid.buyerId,
@@ -165,17 +154,6 @@ export const decideBid = async (req, res) => {
         metadata: { bidId: bid.id, orderId: order.id, orderNumber: order.orderNumber },
         createdAt: order.createdAt
       }, { session });
-      for (const otherBid of otherBids) {
-        await createNotification({
-          recipientId: otherBid.buyerId,
-          recipientRole: 'buyer',
-          type: 'bid_rejected',
-          message: `Your offer for ${listing.produceName} was closed because another offer was accepted.`,
-          relatedId: otherBid.id,
-          metadata: { bidId: otherBid.id, produceId: listing.id, status: 'rejected' },
-          createdAt: order.createdAt
-        }, { session });
-      }
       return created;
     });
     return res.json({ bid, order: createdOrder });

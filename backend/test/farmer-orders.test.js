@@ -122,4 +122,38 @@ test('farmer orders endpoint returns only the logged-in farmer orders and update
 
   const refreshed = await callApi('/api/orders/farmer', { token: farmerToken });
   assert.equal(refreshed.data.orders[0].status, 'Confirmed');
+
+  const rejectedProductId = randomUUID();
+  const rejectedOrderId = randomUUID();
+  produceListings.push({
+    id: rejectedProductId,
+    farmerId,
+    produceName: 'Potatoes',
+    unit: 'Kg',
+    quantity: 0,
+    status: 'sold'
+  });
+  orders.push({
+    id: rejectedOrderId,
+    orderNumber: 'FL-REJECTED-ORDER',
+    farmerId,
+    buyerId,
+    produceId: rejectedProductId,
+    produceName: 'Potatoes',
+    quantity: 3,
+    totalPrice: 300,
+    status: 'Pending',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  });
+  const rejected = await callApi(`/api/orders/${rejectedOrderId}/status`, {
+    method: 'PATCH',
+    token: farmerToken,
+    body: { status: 'Rejected' }
+  });
+  assert.equal(rejected.status, 200);
+  assert.equal(rejected.data.order.status, 'Rejected');
+  assert.equal(produceListings.find((item) => item.id === rejectedProductId).quantity, 3);
+  assert.equal(produceListings.find((item) => item.id === rejectedProductId).status, 'available');
+  assert.equal(orders.find((order) => order.id === rejectedOrderId).status, 'Rejected');
 });

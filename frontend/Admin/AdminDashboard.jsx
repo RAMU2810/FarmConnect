@@ -1,8 +1,15 @@
 
 import { useEffect, useState } from "react";
+import { getWelcomeGreeting, useAuthenticatedUser } from "../authenticatedUser";
 import "./admin.css";
 
 function AdminDashboard() {
+  const user = useAuthenticatedUser();
+  const adminUser = user && (
+    user.role === "admin" ||
+    user.activeRole === "admin" ||
+    user.roles?.includes("admin")
+  ) ? user : null;
   const [stats, setStats] = useState({
     farmers: 0,
     customers: 0,
@@ -36,7 +43,7 @@ function AdminDashboard() {
   return (
     <div>
       <h1>Admin Dashboard</h1>
-      <p>Welcome to FarmConnect Super Admin Dashboard!</p>
+      <p className="admin-welcome-greeting">{getWelcomeGreeting(adminUser)}</p>
 
       <div className="admin-stats">
         {cards.map((card, index) => (

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import process from 'node:process';
 import { after, before, test } from 'node:test';
 import jwt from 'jsonwebtoken';
 
@@ -100,6 +101,7 @@ test('buyer cart supports add, read, quantity update, removal, and transactional
     token: buyerToken,
     body: { productId, quantity: 1 }
   });
+
   assert.equal(firstAdd.status, 201);
   assert.equal(firstAdd.data.items[0].name, 'Tomato');
   assert.equal(firstAdd.data.items[0].price, 100);
@@ -197,10 +199,16 @@ test('buyer cart supports add, read, quantity update, removal, and transactional
     token: buyerToken
   });
   assert.equal(deletedOrder.status, 204);
-  assert.equal(orders.length, 0);
+  assert.equal(orders.length, 1);
+  assert.equal(orders[0].status, 'Cancelled');
   assert.equal(produceListings.find((item) => item.id === productId).quantity, 5);
   assert.equal(produceListings.find((item) => item.id === productId).status, 'available');
-  assert.equal((await callApi('/api/orders/mine', { token: buyerToken })).data.orders.length, 0);
+  assert.equal((await callApi('/api/orders/mine', { token: buyerToken })).data.orders.length, 1);
+  assert.equal((await callApi(`/api/orders/${checkoutOrder.id}`, {
+    method: 'DELETE',
+    token: buyerToken
+  })).status, 409);
+  assert.equal(produceListings.find((item) => item.id === productId).quantity, 5);
   const cancellation = await callApi('/api/notifications', { token: farmerToken });
   assert.equal(cancellation.data.data.unreadCount, 2);
   assert.equal(
@@ -211,4 +219,44 @@ test('buyer cart supports add, read, quantity update, removal, and transactional
       ),
     true
   );
+});
+
+test('concurrent checkouts cannot reserve more inventory than is available', async () => {
+  const secondBuyerId = randomUUID();
+  const thirdBuyerId = randomUUID();
+  const concurrentFarmerId = randomUUID();
+  const secondBuyerToken = jwt.sign({ sub: secondBuyerId, role: 'buyer' }, process.env.JWT_SECRET);
+  const thirdBuyerToken = jwt.sign({ sub: thirdBuyerId, role: 'buyer' }, process.env.JWT_SECRET);
+  const concurrentProductId = randomUUID();
+  users.push(
+    { id: secondBuyerId, role: 'buyer', isVerified: true, isBlocked: false },
+    { id: thirdBuyerId, role: 'buyer', isVerified: true, isBlocked: false },
+    { id: concurrentFarmerId, role: 'farmer', isVerified: true, isBlocked: false }
+  );
+  produceListings.push({
+    id: concurrentProductId,
+    farmerId: concurrentFarmerId,
+    produceName: 'Carrots',
+    category: 'Vegetable',
+    quantity: 5,
+    unit: 'kg',
+    expectedPrice: 40,
+    status: 'available',
+    createdAt: new Date().toISOString()
+  });
+
+  for (const token of [secondBuyerToken, thirdBuyerToken]) {
+    assert.equal((await callApi('/api/cart', {
+      method: 'POST',
+      token,
+      body: { productId: concurrentProductId, quantity: 4 }
+    })).status, 201);
+  }
+
+  const results = await Promise.all([secondBuyerToken, thirdBuyerToken].map((token) =>
+    callApi('/api/cart/checkout', { method: 'POST', token, body: {} })
+  ));
+  assert.deepEqual(results.map((result) => result.status).sort(), [201, 409]);
+  assert.equal(produceListings.find((item) => item.id === concurrentProductId).quantity, 1);
+  assert.equal(orders.filter((order) => order.produceId === concurrentProductId).length, 1);
 });

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import process from 'node:process';
 import { after, before, test } from 'node:test';
 import jwt from 'jsonwebtoken';
 
@@ -8,7 +9,12 @@ process.env.NODE_ENV = 'test';
 
 const { enableInMemoryRepositoryForTests, updateRecord } = await import('../data/repository.js');
 enableInMemoryRepositoryForTests();
-const [{ default: app }, { users }, { createNotification }, { config }] = await Promise.all([
+const [
+  { default: app },
+  { users },
+  { createNotification, setNotificationSocketServer },
+  { config }
+] = await Promise.all([
   import('../app.js'),
   import('../data/store.js'),
   import('../services/notificationService.js'),
@@ -69,6 +75,7 @@ test('notification APIs are role-scoped and support read, mark-all, and delete',
     type: 'order_created',
     message: 'A new order was placed.'
   });
+
   const farmerRead = await createNotification({
     recipientId: farmer.id,
     recipientRole: farmer.role,
@@ -150,4 +157,24 @@ test('notification APIs are role-scoped and support read, mark-all, and delete',
   assert.equal((await callApi('/api/notifications', {
     token: tokens.get('buyer')
   })).data.data.unreadCount, 1);
+});
+
+test('new persisted notifications are emitted only to their recipient room', async () => {
+  const emitted = [];
+  setNotificationSocketServer({
+    to: (room) => ({
+      emit: (event, notification) => emitted.push({ room, event, notification })
+    })
+  });
+  const notification = await createNotification({
+    recipientId: recipients[0].id,
+    recipientRole: recipients[0].role,
+    type: 'order_dispatched',
+    message: 'A customer order was dispatched.'
+  });
+  assert.equal(emitted.length, 1);
+  assert.equal(emitted[0].room, `user:${recipients[0].id}`);
+  assert.equal(emitted[0].event, 'notification:new');
+  assert.equal(emitted[0].notification.id, notification.id);
+  setNotificationSocketServer(null);
 });

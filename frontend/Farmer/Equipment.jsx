@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import AvailableEquipment from "../Equipments/AvailableEquipment";
+import BookingRequests from "../components/BookingRequests";
 import { formatEquipmentAvailability } from "../Equipments/equipmentAvailability";
 import { deleteApi, getApi, requestApi, resolveImageUrl } from "../src/api";
 
@@ -210,7 +211,8 @@ function FarmerEquipment() {
                         <h4>{item.equipmentName}</h4>
                         <p><strong>Owner:</strong> {item.ownerName}</p>
                         <p>
-                          <strong>Price Per {rentalUnit(item.rentalRateType)}:</strong> ₹{formatCurrency(item.rentalPrice)}
+                          <strong>{`Price Per ${rentalUnit(item.rentalRateType)}:`}</strong>{" "}
+                          ₹{formatCurrency(item.rentalPrice)}
                         </p>
                         <p><strong>Location:</strong> {item.location}</p>
                         <p>
@@ -242,14 +244,26 @@ function FarmerEquipment() {
                             </button>
                           )}
                           {activeBooking && (
-                            <button
-                              type="button"
-                              className="farmer-equipment-delete"
-                              onClick={() => cancelEquipmentBooking(activeBooking)}
-                            >
-                              <Trash2 size={16} aria-hidden="true" />
-                              <span>Delete Booking</span>
-                            </button>
+                            <>
+                              {activeBooking.status === "Accepted" && activeBooking.providerContactInformation && (
+                                <p>
+                                  <strong>Equipment owner contact:</strong>{" "}
+                                  <a href={`tel:${activeBooking.providerContactInformation}`}>
+                                    {activeBooking.providerContactInformation}
+                                  </a>
+                                </p>
+                              )}
+                              {["Pending", "Accepted"].includes(activeBooking.status) && (
+                                <button
+                                  type="button"
+                                  className="farmer-equipment-delete"
+                                  onClick={() => cancelEquipmentBooking(activeBooking)}
+                                >
+                                  <Trash2 size={16} aria-hidden="true" />
+                                  <span>Cancel Booking</span>
+                                </button>
+                              )}
+                            </>
                           )}
                         </div>
                       </div>
@@ -261,6 +275,7 @@ function FarmerEquipment() {
           />
         )}
       </section>
+      <BookingRequests serviceType="EQUIPMENT" title="My Equipment Booking Requests" />
     </div>
   );
 }

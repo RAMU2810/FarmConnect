@@ -3,6 +3,7 @@ import {
   filterRecords,
   findRecord,
   insertRecord,
+  reserveProduceInventory,
   updateRecord,
   withTransaction
 } from '../data/repository.js';
@@ -188,6 +189,10 @@ export const checkoutCart = async (req, res) => {
 
     const createdOrders = [];
     for (const { listing, quantity } of checkoutItems) {
+      const reservedListing = await reserveProduceInventory(listing.id, quantity, { session });
+      if (!reservedListing) {
+        throw new AppError(409, `${listing.produceName} no longer has enough stock.`);
+      }
       const now = new Date().toISOString();
       const order = {
         id: randomUUID(),
@@ -235,11 +240,6 @@ export const checkoutCart = async (req, res) => {
           status: order.status
         },
         createdAt: now
-      }, { session });
-      const remainingQuantity = listing.quantity - quantity;
-      await updateRecord('produceListings', listing.id, {
-        quantity: remainingQuantity,
-        status: remainingQuantity === 0 ? 'sold' : 'available'
       }, { session });
     }
 

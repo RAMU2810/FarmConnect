@@ -98,10 +98,37 @@ const getJobStatus = (job, applications, workersRequired) => {
 
 const publicJob = (job, { includeApplications = true, workerId } = {}) => {
   const result = { ...job };
+  delete result.contactInformation;
   if (!includeApplications) {
     delete result.applications;
     delete result.farmerId;
     result.applied = job.applications.some((application) => application.workerId === workerId);
+  }
+  return result;
+};
+
+const jobForOwner = async (job) => {
+  const workerIds = new Set(job.applications.map((application) => application.workerId));
+  const users = await filterRecords('users', (user) => workerIds.has(user.id));
+  const userById = new Map(users.map((user) => [user.id, user]));
+  return {
+    ...job,
+    applications: job.applications.map((application) => ({
+      ...application,
+      contactInformation: acceptedStatuses.includes(application.status)
+        ? userById.get(application.workerId)?.mobileNumber || application.contactInformation
+        : ''
+    }))
+  };
+};
+
+const jobForWorker = async (job, application) => {
+  const result = publicJob(job, { includeApplications: false, workerId: application.workerId });
+  if (acceptedStatuses.includes(application.status)) {
+    const farmer = await findRecord('users', (user) => user.id === job.farmerId);
+    result.farmerContactInformation = farmer?.mobileNumber || '';
+  } else {
+    result.farmerContactInformation = '';
   }
   return result;
 };
@@ -141,7 +168,7 @@ export const listMyJobs = async (req, res) => {
   return res.json({
     success: true,
     message: 'Your jobs retrieved successfully.',
-    data: { count: jobs.length, jobs }
+    data: { count: jobs.length, jobs: await Promise.all(jobs.map(jobForOwner)) }
   });
 };
 
@@ -165,7 +192,11 @@ export const getJob = async (req, res) => {
   const job = await findJob(req.params.id);
   if (req.user.role === 'farmer') {
     requireOwner(job, req.user);
-    return res.json({ success: true, message: 'Job retrieved successfully.', data: { job } });
+    return res.json({
+      success: true,
+      message: 'Job retrieved successfully.',
+      data: { job: await jobForOwner(job) }
+    });
   }
   if (job.status !== 'Open') throw notFound('Job not found.');
   return res.json({
@@ -207,7 +238,7 @@ export const updateJob = async (req, res) => {
   return res.json({
     success: true,
     message: body.status === 'Closed' ? 'Job closed successfully.' : 'Job updated successfully.',
-    data: { job: updated }
+    data: { job: await jobForOwner(updated) }
   });
 };
 
@@ -284,10 +315,11 @@ export const applyForJob = async (req, res) => {
 export const listJobApplications = async (req, res) => {
   const job = await findJob(req.params.id);
   requireOwner(job, req.user);
+  const serializedJob = await jobForOwner(job);
   return res.json({
     success: true,
     message: 'Job applications retrieved successfully.',
-    data: { count: job.applications.length, applications: job.applications }
+    data: { count: serializedJob.applications.length, applications: serializedJob.applications }
   });
 };
 
@@ -330,10 +362,12 @@ export const updateApplicationStatus = async (req, res) => {
     }, { session });
     return updatedJob;
   });
+  const serializedJob = await jobForOwner(updated);
+  const serializedApplication = serializedJob.applications.find((entry) => entry.id === application.id);
   return res.json({
     success: true,
     message: `Application ${status.toLowerCase()} successfully.`,
-    data: { application: applications.find((entry) => entry.id === application.id), job: updated }
+    data: { application: serializedApplication, job: serializedJob }
   });
 };
 
@@ -343,14 +377,20 @@ export const listMyApplications = async (req, res) => {
       application.workerId === req.user.id
     )
   );
-  const applications = jobs.flatMap((job) =>
+  const applications = (await Promise.all(jobs.flatMap((job) =>
     job.applications
       .filter((application) => application.workerId === req.user.id)
-      .map((application) => ({
-        job: publicJob(job, { includeApplications: false, workerId: req.user.id }),
-        application
+      .map(async (application) => ({
+        job: await jobForWorker(job, application),
+        application: {
+          ...application,
+          contactInformation: acceptedStatuses.includes(application.status)
+            ? (await findRecord('users', (user) => user.id === req.user.id))?.mobileNumber ||
+              application.contactInformation
+            : ''
+        }
       }))
-  ).sort((first, second) => second.application.appliedAt.localeCompare(first.application.appliedAt));
+  ))).sort((first, second) => second.application.appliedAt.localeCompare(first.application.appliedAt));
   return res.json({
     success: true,
     message: 'Your assigned jobs retrieved successfully.',

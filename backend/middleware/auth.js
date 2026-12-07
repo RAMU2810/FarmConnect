@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config/env.js';
 import { findRecord } from '../data/repository.js';
 import { AppError, forbidden } from '../utils/errors.js';
+import { normalizeUserRoles } from '../utils/roles.js';
 
 export const authenticate = (req, res, next) => {
   const [scheme, token] = (req.headers.authorization || '').split(' ');
@@ -16,7 +17,11 @@ export const authenticate = (req, res, next) => {
         if (!user) return next(new AppError(401, 'The authenticated user no longer exists.'));
         if (user.isVerified !== true) return next(new AppError(401, 'Email verification is required.'));
         if (user.isBlocked) return next(forbidden('This account has been blocked.'));
-        req.user = user;
+        const normalizedUser = normalizeUserRoles(user);
+        if (!normalizedUser.role) {
+          return next(forbidden('This account has an invalid role. Please contact support.'));
+        }
+        req.user = normalizedUser;
         return next();
       })
       .catch(next);
@@ -29,6 +34,15 @@ export const authenticate = (req, res, next) => {
 export const authorize = (...roles) => (req, res, next) => {
   if (!req.user || !roles.includes(req.user.role)) {
     return next(forbidden('Your role is not permitted to perform this action.'));
+  }
+  return next();
+};
+
+export const requireWorkerProfile = async (req, res, next) => {
+  if (req.user?.role !== 'worker') return next();
+  const profile = await findRecord('workers', (worker) => worker.userId === req.user.id);
+  if (!profile) {
+    return next(new AppError(409, 'Complete your worker profile before using this feature.'));
   }
   return next();
 };

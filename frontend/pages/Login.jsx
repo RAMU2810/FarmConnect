@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Eye, EyeOff } from "lucide-react";
 import { postApi } from "../src/api";
 
 const roleRoutes = {
@@ -14,6 +15,7 @@ function Login() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [status, setStatus] = useState({ type: "", message: "" });
 
   const handleLogin = async (e) => {
@@ -46,9 +48,9 @@ function Login() {
 
   return (
     <div className="auth-page">
-      <div className="auth-card">
+      <div className="auth-card login-card">
         <h1 className="auth-logo">
-          🌱 FarmConnect
+          <Link to="/">🌱 FarmConnect</Link>
         </h1>
 
         <h2 className="auth-heading">
@@ -59,7 +61,7 @@ function Login() {
           Login to your account
         </p>
 
-        <form onSubmit={handleLogin}>
+        <form className="compact-form" onSubmit={handleLogin}>
           <div className="form-group">
             <label htmlFor="login-email">Email Address</label>
 
@@ -76,14 +78,29 @@ function Login() {
           <div className="form-group">
             <label htmlFor="login-password">Password</label>
 
-            <input
-              id="login-password"
-              type="password"
-              placeholder="Enter your password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
+            <div className="password-input-wrap">
+              <input
+                id="login-password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                required
+              />
+              <button
+                type="button"
+                className="password-visibility-toggle"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-controls="login-password"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => setShowPassword((isVisible) => !isVisible)}
+              >
+                {showPassword
+                  ? <EyeOff size={19} aria-hidden="true" />
+                  : <Eye size={19} aria-hidden="true" />}
+              </button>
+            </div>
 
             <div className="forgot-password-link">
               <Link to="/forgot-password">

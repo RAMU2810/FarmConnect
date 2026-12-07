@@ -79,7 +79,7 @@ function AvailableJobs() {
               <p><strong>Workers needed:</strong> {job.workersRequired}</p>
               <p><strong>Duration:</strong> {job.duration}</p>
               <p><strong>Start date:</strong> {new Date(`${job.startDate}T00:00:00`).toLocaleDateString("en-IN")}</p>
-              <p><strong>Contact:</strong> {job.contactInformation}</p>
+              <p><strong>Contact:</strong> Shared after the farmer accepts your application.</p>
               <p className="worker-description">{job.description}</p>
               <div className="worker-job-skills">
                 {job.skills.map((skill) => <span key={skill}>{skill}</span>)}

@@ -145,89 +145,107 @@ function AddProduct() {
         Enter your crop details below.
       </p>
 
-      <form className="farmer-form" onSubmit={handleSubmit}>
-        <label>Crop Name</label>
-        <input
-          name="name"
-          value={product.name}
-          onChange={handleChange}
-          placeholder="Enter crop name"
-          required
-        />
-
-        <label>Category</label>
-        <select
-          name="category"
-          value={product.category}
-          onChange={handleChange}
-          required
-        >
-          <option value="">Select category</option>
-          <option value="Vegetables">Vegetables</option>
-          <option value="Fruits">Fruits</option>
-          <option value="Grains">Grains</option>
-          <option value="Pulses">Pulses</option>
-          <option value="Other">Other</option>
-        </select>
-
-        <label>Quantity</label>
-        <div className="quantity-row">
+      <form className="farmer-form compact-form" onSubmit={handleSubmit}>
+        <div className="form-field">
+          <label htmlFor="produce-name">Crop Name</label>
           <input
-            type="number"
-            name="quantity"
-            value={product.quantity}
+            id="produce-name"
+            name="name"
+            value={product.name}
             onChange={handleChange}
-            placeholder="Enter quantity"
+            placeholder="Enter crop name"
+            required
+          />
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="produce-category">Category</label>
+          <select
+            id="produce-category"
+            name="category"
+            value={product.category}
+            onChange={handleChange}
+            required
+          >
+            <option value="">Select category</option>
+            <option value="Vegetables">Vegetables</option>
+            <option value="Fruits">Fruits</option>
+            <option value="Grains">Grains</option>
+            <option value="Pulses">Pulses</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="produce-quantity">Quantity</label>
+          <div className="quantity-row">
+            <input
+              id="produce-quantity"
+              type="number"
+              name="quantity"
+              value={product.quantity}
+              onChange={handleChange}
+              placeholder="Enter quantity"
+              min="0.01"
+              step="any"
+              required
+            />
+
+            <select aria-label="Quantity unit" name="unit" value={product.unit} onChange={handleChange}>
+              <option>Kg</option>
+              <option>Quintal</option>
+              <option>Ton</option>
+              <option>Piece</option>
+              <option>Dozen</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="produce-price">Price (₹)</label>
+          <input
+            id="produce-price"
+            type="number"
+            name="price"
+            value={product.price}
+            onChange={handleChange}
+            placeholder="Enter price"
             min="0.01"
             step="any"
             required
           />
-
-          <select name="unit" value={product.unit} onChange={handleChange}>
-            <option>Kg</option>
-            <option>Quintal</option>
-            <option>Ton</option>
-            <option>Piece</option>
-            <option>Dozen</option>
-          </select>
         </div>
 
-        <label>Price (₹)</label>
-        <input
-          type="number"
-          name="price"
-          value={product.price}
-          onChange={handleChange}
-          placeholder="Enter price"
-          min="0.01"
-          step="any"
-          required
-        />
-
-        <label>Description</label>
-        <textarea
-          name="description"
-          value={product.description}
-          onChange={handleChange}
-          placeholder="Describe your crop"
-          rows="4"
-          required
-        />
-
-        <label>Upload Crop Image</label>
-        <input type="file" accept="image/*" onChange={handleImage} />
-
-        {product.image && (
-          <img
-            src={product.image}
-            alt="Crop preview"
-            className="product-preview"
+        <div className="form-field form-field-wide">
+          <label htmlFor="produce-description">Description</label>
+          <textarea
+            id="produce-description"
+            name="description"
+            value={product.description}
+            onChange={handleChange}
+            placeholder="Describe your crop"
+            rows="4"
+            required
           />
-        )}
+        </div>
 
-        <button type="submit" className="primary-btn">
-          {id ? "Update Product" : "Add Product"}
-        </button>
+        <div className="form-field form-field-wide">
+          <label htmlFor="produce-image">Upload Crop Image</label>
+          <input id="produce-image" type="file" accept="image/*" onChange={handleImage} />
+          {product.image && (
+            <img
+              src={product.image}
+              alt="Crop preview"
+              className="product-preview"
+            />
+          )}
+        </div>
+
+        <div className="form-actions">
+          <button type="submit" className="primary-btn">
+            {id ? "Update Product" : "Add Product"}
+          </button>
+        </div>
       </form>
     </div>
   );

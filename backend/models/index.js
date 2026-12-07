@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { normalizePersonName } from '../../shared/nameUtils.js';
 
 const { Schema } = mongoose;
 
@@ -7,11 +8,13 @@ const idField = { type: String, required: true, unique: true, index: true };
 
 const userSchema = new Schema({
   id: idField,
-  name: { type: String, required: true },
+  name: { type: String, required: true, set: normalizePersonName },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   mobileNumber: { type: String, default: '' },
   passwordHash: { type: String, required: true, select: false },
   role: { type: String, required: true },
+  roles: { type: [String], default: [] },
+  activeRole: { type: String, default: '' },
   location: { type: String, default: '' },
   skills: { type: [String], default: [] },
   farmName: { type: String, default: '' },
@@ -28,11 +31,13 @@ const userSchema = new Schema({
 
 const pendingRegistrationSchema = new Schema({
   id: idField,
-  name: { type: String, required: true },
+  name: { type: String, required: true, set: normalizePersonName },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   mobileNumber: { type: String, default: '' },
   passwordHash: { type: String, required: true, select: false },
   role: { type: String, required: true },
+  roles: { type: [String], default: [] },
+  workerProfile: { type: Schema.Types.Mixed, default: null },
   location: { type: String, default: '' },
   createdAt: { type: String, required: true },
   lastOtpSentAt: { type: Number, default: null }
@@ -64,7 +69,7 @@ otpCooldownSchema.index({ email: 1, purpose: 1 }, { unique: true });
 const workerSchema = new Schema({
   id: idField,
   userId: { type: String, required: true, unique: true },
-  fullName: { type: String, required: true },
+  fullName: { type: String, required: true, set: normalizePersonName },
   mobileNumber: { type: String, required: true },
   location: { type: String, required: true },
   skills: { type: [String], required: true },
@@ -87,6 +92,8 @@ const bookingSchema = new Schema({
   providerRole: { type: String, enum: ['farmer', 'equipment_owner', 'worker'] },
   serviceType: { type: String, enum: ['WORKER', 'EQUIPMENT'], required: true },
   serviceId: { type: String, required: true },
+  serviceName: { type: String, default: '' },
+  serviceCategory: { type: String, default: '' },
   workType: { type: String, default: '' },
   description: { type: String, default: '' },
   bookingDate: { type: String, required: true },
@@ -188,6 +195,8 @@ const notificationSchema = new Schema({
       'booking_completed',
       'order_created',
       'order_status_updated',
+      'order_dispatched',
+      'order_delivered',
       'order_cancelled',
       'bid_received',
       'bid_updated',
@@ -288,6 +297,12 @@ const orderSchema = new Schema({
   unitPrice: { type: Number, required: true },
   totalPrice: { type: Number, required: true },
   status: { type: String, required: true, index: true },
+  deliveryOtpSalt: { type: String, default: '' },
+  deliveryOtpHash: { type: String, default: '', select: false },
+  deliveryOtpAttempts: { type: Number, default: 0 },
+  deliveryOtpExpiresAt: { type: Date, default: null },
+  deliveryOtpDispatching: { type: Boolean, default: false },
+  deliveredAt: { type: Date, default: null },
   createdAt: { type: String, required: true },
   updatedAt: { type: String, required: true }
 }, entityOptions);

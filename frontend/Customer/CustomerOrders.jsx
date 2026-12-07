@@ -1,52 +1,77 @@
 import { useEffect, useState } from "react";
-import { deleteApi, getApi } from "../src/api";
+import { getApi, patchApi } from "../src/api";
 
 function CustomerOrders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [deletingOrderId, setDeletingOrderId] = useState("");
+  const [updatingOrderId, setUpdatingOrderId] = useState("");
+  const [notice, setNotice] = useState(null);
 
   useEffect(() => {
     let active = true;
-    getApi("/orders/mine")
-      .then(({ orders: result }) => {
+    let requestInFlight = false;
+    const refreshOrders = async () => {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      try {
+        const { orders: result } = await getApi("/orders/mine");
         if (!Array.isArray(result)) {
           throw new Error("The server returned an invalid order list.");
         }
         if (active) setOrders(result);
-      })
-      .catch((requestError) => {
+        if (active) setError("");
+      } catch (requestError) {
         if (active) setError(requestError.message);
-      })
-      .finally(() => {
+      } finally {
+        requestInFlight = false;
         if (active) setLoading(false);
-      });
+      }
+    };
+    refreshOrders();
+    const intervalId = window.setInterval(refreshOrders, 5000);
+    window.addEventListener("focus", refreshOrders);
 
     return () => {
       active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshOrders);
     };
   }, []);
 
-  const deleteOrder = async (order) => {
-    if (!window.confirm("Delete this pending order? The quantity will be returned to stock.")) {
+  const cancelOrder = async (order) => {
+    if (!window.confirm("Cancel this order? The reserved quantity will be returned to stock.")) {
       return;
     }
 
-    setDeletingOrderId(order.id);
+    setUpdatingOrderId(order.id);
+    setNotice(null);
     try {
-      await deleteApi(`/orders/${encodeURIComponent(order.id)}`);
-      setOrders((current) => current.filter((item) => item.id !== order.id));
+      const result = await patchApi(`/orders/${encodeURIComponent(order.id)}/status`, {
+        status: "Cancelled"
+      });
+      if (result?.order?.id !== order.id || result.order.status !== "Cancelled") {
+        throw new Error("The server did not confirm order cancellation.");
+      }
+      setOrders((current) => current.map((item) =>
+        item.id === order.id ? { ...item, ...result.order } : item
+      ));
+      setNotice({ type: "success", message: "Order cancelled. Reserved stock was restored." });
     } catch (requestError) {
-      alert(requestError.message);
+      setNotice({ type: "error", message: requestError.message });
     } finally {
-      setDeletingOrderId("");
+      setUpdatingOrderId("");
     }
   };
 
   return (
     <div className="customer-page">
       <h1>My Orders</h1>
+      {notice && (
+        <p role={notice.type === "error" ? "alert" : "status"}>
+          {notice.message}
+        </p>
+      )}
 
       {loading ? (
         <p>Loading orders...</p>
@@ -59,19 +84,29 @@ function CustomerOrders() {
           <div className="order-card" key={order.id}>
             <h3>Order ID: {order.orderNumber || order.id}</h3>
             <p>Date: {new Date(order.createdAt).toLocaleDateString()}</p>
+            {order.status === "Delivered" && order.deliveredAt && (
+              <p>
+                Delivered on: {new Date(order.deliveredAt).toLocaleString("en-IN")}
+              </p>
+            )}
             <p>Total: ₹{order.totalPrice}</p>
             <p>Status: {order.status}</p>
             <p>
               {order.produceName || "Produce"} × {order.quantity}
               {order.unit ? ` ${order.unit}` : ""}
             </p>
-            {order.status === "Pending" && !order.bidId && (
+            {order.contactRole && (
+              <p className="order-contact-details">
+                Farmer contact ({order.contactName}): {order.contactNumber || "No phone number registered."}
+              </p>
+            )}
+            {["Pending", "Accepted", "Preparing", "Confirmed"].includes(order.status) && (
               <button
                 className="delete-order-btn"
-                onClick={() => deleteOrder(order)}
-                disabled={deletingOrderId === order.id}
+                onClick={() => cancelOrder(order)}
+                disabled={updatingOrderId === order.id}
               >
-                {deletingOrderId === order.id ? "Deleting..." : "Delete Order"}
+                {updatingOrderId === order.id ? "Cancelling..." : "Cancel Order"}
               </button>
             )}
           </div>

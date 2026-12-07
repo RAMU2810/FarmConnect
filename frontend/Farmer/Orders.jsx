@@ -3,10 +3,14 @@ import { getApi, patchApi } from "../src/api";
 import "./farmer.css";
 
 const farmerStatusTransitions = {
-  Pending: ["Confirmed", "Cancelled"],
-  Confirmed: ["Processing", "Cancelled"],
-  Processing: ["Shipped"],
-  Shipped: [],
+  Pending: ["Accepted", "Rejected"],
+  Accepted: ["Preparing"],
+  Confirmed: ["Preparing", "Processing"],
+  Preparing: ["Dispatched"],
+  Processing: ["Dispatched", "Shipped"],
+  Shipped: ["Dispatched"],
+  Dispatched: ["Delivered"],
+  Rejected: [],
   Delivered: [],
   Cancelled: []
 };
@@ -85,7 +89,12 @@ function Orders() {
           ? { ...currentOrder, ...result.order }
           : currentOrder
       ));
-      setNotice({ type: "success", message: "Order status updated successfully." });
+      setNotice({
+        type: "success",
+        message: status === "Delivered"
+          ? "Order marked as delivered."
+          : "Order status updated successfully."
+      });
     } catch (requestError) {
       setNotice({ type: "error", message: requestError.message });
     } finally {
@@ -94,7 +103,10 @@ function Orders() {
   };
 
   const pending = orders.filter((order) => order.status === "Pending").length;
-  const processing = orders.filter((order) => order.status === "Processing").length;
+  const processing = orders.filter((order) =>
+    ["Accepted", "Confirmed", "Preparing", "Processing", "Dispatched", "Shipped"]
+      .includes(order.status)
+  ).length;
   const delivered = orders.filter((order) => order.status === "Delivered").length;
 
   const displayCount = (count) => {
@@ -129,7 +141,7 @@ function Orders() {
         </div>
         <div className="order-stat">
           <h3>{displayCount(processing)}</h3>
-          <p>Processing</p>
+          <p>In progress</p>
         </div>
         <div className="order-stat">
           <h3>{displayCount(delivered)}</h3>
@@ -163,11 +175,25 @@ function Orders() {
               return (
                 <tr key={order.id}>
                   <td>{order.orderNumber || order.id}</td>
-                  <td>{order.customerName}</td>
+                  <td>
+                    {order.customerName}
+                    {order.contactRole && (
+                      <small className="order-contact-details">
+                        Customer phone: {order.contactNumber || "No phone number registered."}
+                      </small>
+                    )}
+                  </td>
                   <td>{order.produceName}</td>
                   <td>{order.quantity}{order.unit ? ` ${order.unit}` : ""}</td>
                   <td>₹{formatCurrency(order.totalPrice)}</td>
-                  <td>{new Date(order.createdAt).toLocaleDateString("en-IN")}</td>
+                  <td>
+                    {new Date(order.createdAt).toLocaleDateString("en-IN")}
+                    {order.deliveredAt && (
+                      <small className="orders-delivered-at">
+                        Delivered {new Date(order.deliveredAt).toLocaleString("en-IN")}
+                      </small>
+                    )}
+                  </td>
                   <td>
                     <select
                       className="status-select"

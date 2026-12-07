@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { insertRecord } from '../data/repository.js';
+import { afterTransactionCommit, insertRecord } from '../data/repository.js';
+
+let socketServer;
+
+export const setNotificationSocketServer = (io) => {
+  socketServer = io;
+};
 
 export const createNotification = async (notification, { session } = {}) => {
   const record = {
@@ -10,5 +16,9 @@ export const createNotification = async (notification, { session } = {}) => {
     readAt: null,
     createdAt: notification.createdAt || new Date().toISOString()
   };
-  return insertRecord('notifications', record, { session });
+  const created = await insertRecord('notifications', record, { session });
+  afterTransactionCommit(() => {
+    socketServer?.to(`user:${record.recipientId}`).emit('notification:new', created);
+  }, { session });
+  return created;
 };

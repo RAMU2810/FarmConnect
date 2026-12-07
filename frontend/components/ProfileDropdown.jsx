@@ -6,6 +6,7 @@ import {
   Pencil,
   Phone,
   Settings,
+  UsersRound,
   UserRound
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -161,6 +162,17 @@ function ProfileDropdown({ profilePath, onLogout }) {
             <button type="button" role="menuitem" onClick={() => openProfile("settings")}>
               <Settings size={17} aria-hidden="true" />
               <span>Account Settings</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                navigate("/manage-roles");
+              }}
+            >
+              <UsersRound size={17} aria-hidden="true" />
+              <span>Manage My Roles</span>
             </button>
             <button
               type="button"

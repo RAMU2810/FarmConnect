@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getApi } from "../src/api";
+import { getWelcomeGreeting, useAuthenticatedUser } from "../authenticatedUser";
+import BookingRequests from "../components/BookingRequests";
 import "./equipment.css";
 
 function EquipmentDashboard() {
   const navigate = useNavigate();
+  const user = useAuthenticatedUser();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -51,7 +54,7 @@ function EquipmentDashboard() {
   return (
     <div className="equipment-page">
       <section className="equipment-welcome">
-        <h1>Welcome to FarmConnect Equipment Marketplace! 🚜</h1>
+        <h1>{getWelcomeGreeting(user)}</h1>
         <p>
           Buy, rent, list and discover farming equipment in one place.
           Everyone is welcome!
@@ -107,6 +110,7 @@ function EquipmentDashboard() {
           </button>
         </div>
       </section>
+      <BookingRequests serviceType="EQUIPMENT" title="Equipment Booking Requests" />
     </div>
   );
 }

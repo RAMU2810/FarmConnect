@@ -139,7 +139,7 @@ function BrowseProducts() {
                   </p>
 
                   <p className="product-quantity">
-                    Available Quantity: {product.quantity}
+                    Available Quantity: {product.quantity} {product.unit}
                   </p>
 
                   <div className="browse-product-bottom">

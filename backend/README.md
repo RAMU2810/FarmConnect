@@ -35,3 +35,11 @@ Cloudinary is not configured. To use Cloudinary, set
 `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in
 `backend/.env`. Cloudinary credentials are required in production because local
 disk storage is not suitable for ephemeral or multi-instance deployments.
+
+## Accepted order contact sharing
+
+The customer and farmer can see each other's registered mobile number after
+the farmer accepts an order. Contact details are hidden for pending, rejected,
+and cancelled orders and are returned only to the two order participants.
+Farmers can mark an order Delivered after it has been dispatched; delivery SMS
+and delivery OTP configuration are not required.

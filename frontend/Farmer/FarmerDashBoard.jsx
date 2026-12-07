@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getApi } from "../src/api";
+import { getWelcomeGreeting, useAuthenticatedUser } from "../authenticatedUser";
 
 const formatCurrency = (amount) => amount.toLocaleString("en-IN", {
   maximumFractionDigits: 2
@@ -9,6 +10,7 @@ const formatCurrency = (amount) => amount.toLocaleString("en-IN", {
 
 function FarmerDashboard() {
   const navigate = useNavigate();
+  const user = useAuthenticatedUser();
   const [dashboard, setDashboard] = useState(null);
   const [dashboardError, setDashboardError] = useState("");
   const [dashboardLoading, setDashboardLoading] = useState(true);
@@ -59,15 +61,6 @@ function FarmerDashboard() {
     };
   }, []);
 
-  const farmerName = (() => {
-    try {
-      const user = JSON.parse(localStorage.getItem("currentUser") || "{}");
-      return user.name || "Farmer";
-    } catch {
-      return "Farmer";
-    }
-  })();
-
   const dashboardValue = (value) => {
     if (dashboardLoading) return "...";
     if (dashboardError) return "—";
@@ -94,7 +87,7 @@ function FarmerDashboard() {
         <div>
           <span className="welcome-label">FARMER OVERVIEW</span>
 
-          <h1>Good day, {farmerName}! 👋</h1>
+          <h1>{getWelcomeGreeting(user)}</h1>
 
           <p>
             Manage your products, track your orders and grow your

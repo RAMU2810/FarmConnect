@@ -243,6 +243,17 @@ textarea:focus {
   margin-bottom: 10px;
 }
 
+.admin-welcome-greeting {
+  display: inline-flex;
+  max-width: 100%;
+  margin-top: 4px;
+  padding: 8px 12px;
+  border-radius: 7px;
+  background: #14532d;
+  color: white;
+  font-weight: 600;
+}
+
 /* ================================
    ADMIN DASHBOARD CARDS
 ================================ */

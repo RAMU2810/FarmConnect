@@ -1,13 +1,18 @@
 
+import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 
 // Common Components
 import Navbar from "../components/Navbar";
+import Footer from "../components/Footer";
+import { syncLanguageOnDocument } from "../../localization/syncLanguageOnDocument";
 
 // Main Pages
 import Home from "../pages/Home";
 import Login from "../pages/Login";
 import Register from "../pages/Register";
+import ManageRoles from "../pages/ManageRoles";
+import RequireRole from "../components/RequireRole";
 
 // Farmer Pages
 import FarmerLayout from "../Farmer/FarmerLayout";
@@ -18,6 +23,7 @@ import MyProducts from "../Farmer/MyProducts";
 import Orders from "../Farmer/Orders";
 import MyProfile from "../Farmer/MyProfile";
 import ManageFarmerJobs from "../Farmer/ManageJobs";
+import FarmerWorkers from "../Farmer/Workers";
 
 // Customer Pages
 import CustomerLayout from "../Customer/CustomerLayout";
@@ -57,20 +63,42 @@ import ForgotPassword from "../ForgotPassword/ForgotPassword";
 
 function AppContent() {
   const location = useLocation();
+  useEffect(() => syncLanguageOnDocument(), []);
+  useEffect(() => {
+    if (location.pathname !== "/" || !location.hash) return undefined;
+
+    const sectionId = location.hash.slice(1);
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(sectionId)?.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.pathname, location.hash, location.key]);
+
+  const isPublicRoute = [
+    "/",
+    "/login",
+    "/register",
+    "/forgot-password",
+    "/admin/login"
+  ].includes(location.pathname);
 
   return (
-    <>
-      {location.pathname === "/" && <Navbar />}
-
+    <div className={isPublicRoute ? "public-site-shell" : "application-shell"}>
+      {isPublicRoute && <Navbar />}
       <Routes>
         {/* Main Pages */}
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/manage-roles" element={<ManageRoles />} />
 
         {/* Farmer Routes */}
-        <Route path="/farmer" element={<FarmerLayout />}>
+        <Route path="/farmer" element={<RequireRole role="farmer"><FarmerLayout /></RequireRole>}>
           <Route path="dashboard" element={<FarmerDashboard />} />
           <Route path="equipment" element={<FarmerEquipment />} />
           <Route path="add-product" element={<AddProduct />} />
@@ -78,11 +106,12 @@ function AppContent() {
           <Route path="products" element={<MyProducts />} />
           <Route path="orders" element={<Orders />} />
           <Route path="jobs" element={<ManageFarmerJobs />} />
+          <Route path="workers" element={<FarmerWorkers />} />
           <Route path="profile" element={<MyProfile />} />
         </Route>
 
         {/* Customer Routes */}
-        <Route path="/customer" element={<CustomerLayout />}>
+        <Route path="/customer" element={<RequireRole role="buyer"><CustomerLayout /></RequireRole>}>
           <Route path="dashboard" element={<CustomerDashboard />} />
           <Route path="products" element={<BrowseProducts />} />
           <Route path="cart" element={<MyCart />} />
@@ -91,7 +120,7 @@ function AppContent() {
         </Route>
 
         {/* Worker Routes */}
-        <Route path="/worker" element={<WorkerLayout />}>
+        <Route path="/worker" element={<RequireRole role="worker"><WorkerLayout /></RequireRole>}>
           <Route path="dashboard" element={<WorkerDashboard />} />
           <Route path="jobs" element={<AvailableJobs />} />
           <Route path="tasks" element={<MyTasks />} />
@@ -99,7 +128,7 @@ function AppContent() {
         </Route>
 
         {/* Equipment Routes */}
-        <Route path="/equipment" element={<EquipmentLayout />}>
+        <Route path="/equipment" element={<RequireRole role="equipment_owner"><EquipmentLayout /></RequireRole>}>
           <Route path="dashboard" element={<EquipmentDashboard />} />
           <Route path="add" element={<AddEquipment />} />
           <Route path="available" element={<AvailableEquipment />} />
@@ -122,7 +151,8 @@ function AppContent() {
           </Route>
         </Route>
       </Routes>
-    </>
+      {isPublicRoute && <Footer />}
+    </div>
   );
 }
 

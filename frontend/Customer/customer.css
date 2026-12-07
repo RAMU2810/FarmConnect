@@ -91,6 +91,7 @@
 }
 
 .customer-welcome h1 {
+  color: white;
   font-size: 28px;
   margin-bottom: 12px;
 }
@@ -478,6 +479,12 @@
   color: #64748b;
   font-size: 14px;
   margin: 8px 0;
+}
+
+.order-contact-details,
+.customer-order-contact {
+  color: #174d2b !important;
+  font-weight: 600;
 }
 
 .order-card .delete-order-btn {

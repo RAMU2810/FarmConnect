@@ -367,7 +367,8 @@ function AvailableEquipment({
                 <p><strong>Owner:</strong> {item.ownerName || "Equipment owner"}</p>
                 <p><strong>Location:</strong> {item.location}</p>
                 <p>
-                  <strong>Price:</strong> ₹{item.rentalPrice} / {rentalUnit(item.rentalRateType).toLowerCase()}
+                  <strong>Price:</strong>{" "}
+                  {`₹${item.rentalPrice} / ${rentalUnit(item.rentalRateType).toLowerCase()}`}
                 </p>
                 <p>
                   <strong>Availability:</strong>{" "}
@@ -413,9 +414,9 @@ function AvailableEquipment({
               ×
             </button>
 
-            <h2>Book {selected.name}</h2>
-            <p>
-              ₹{selected.rentalPrice} per {rentalUnit(rateType).toLowerCase()}
+            <h2 className="form-field-wide">Book {selected.name}</h2>
+            <p className="form-field-wide">
+              {`₹${selected.rentalPrice} per ${rentalUnit(rateType).toLowerCase()}`}
             </p>
 
             <section className="equipment-calendar" aria-label="Equipment availability calendar">
@@ -483,13 +484,13 @@ function AvailableEquipment({
               </div>
             </section>
 
-            {availabilityLoading && <p>Refreshing availability...</p>}
+            {availabilityLoading && <p className="form-field-wide">Refreshing availability...</p>}
             {availabilityError && (
-              <p className="equipment-booking-error" role="alert">{availabilityError}</p>
+              <p className="equipment-booking-error form-field-wide" role="alert">{availabilityError}</p>
             )}
 
             {bookingDate && (
-              <>
+              <div className="form-field">
                 <label htmlFor="equipment-duration">{durationLabel}</label>
                 <input
                   id="equipment-duration"
@@ -503,11 +504,11 @@ function AvailableEquipment({
                     setStartHour(null);
                   }}
                 />
-              </>
+              </div>
             )}
 
             {rateType === "perAcre" && (
-              <>
+              <div className="form-field">
                 <label htmlFor="equipment-acreage">Number of Acres</label>
                 <input
                   id="equipment-acreage"
@@ -519,17 +520,17 @@ function AvailableEquipment({
                   onChange={(e) => setRequester({ ...requester, acreage: e.target.value })}
                 />
                 {Number(requester.acreage) > 0 && (
-                  <p>
+                  <p className="equipment-estimated-total">
                     Estimated total: ₹{(Number(selected.rentalPrice) * Number(requester.acreage)).toLocaleString("en-IN", {
                       maximumFractionDigits: 2
                     })}
                   </p>
                 )}
-              </>
+              </div>
             )}
 
             {rateType === "hourly" && bookingDate && (
-              <div className="equipment-time-selection">
+              <div className="equipment-time-selection form-field-wide">
                 <label>Select a start hour</label>
                 <div className="equipment-time-grid">
                   {hours.map((hour) => {
@@ -568,36 +569,46 @@ function AvailableEquipment({
               </div>
             )}
 
-            <label>Your Name</label>
-            <input
-              required
-              value={requester.name}
-              onChange={(e) => setRequester({ ...requester, name: e.target.value })}
-              placeholder="Enter your name"
-            />
+            <div className="form-field">
+              <label htmlFor="equipment-request-name">Your Name</label>
+              <input
+                id="equipment-request-name"
+                required
+                value={requester.name}
+                onChange={(e) => setRequester({ ...requester, name: e.target.value })}
+                placeholder="Enter your name"
+              />
+            </div>
 
-            <label>Contact Number</label>
-            <input
-              required
-              type="tel"
-              value={requester.phone}
-              onChange={(e) => setRequester({ ...requester, phone: e.target.value })}
-              placeholder="Enter phone number"
-            />
+            <div className="form-field">
+              <label htmlFor="equipment-request-phone">Contact Number</label>
+              <input
+                id="equipment-request-phone"
+                required
+                type="tel"
+                value={requester.phone}
+                onChange={(e) => setRequester({ ...requester, phone: e.target.value })}
+                placeholder="Enter phone number"
+              />
+            </div>
 
-            <label>Email</label>
-            <input
-              type="email"
-              value={requester.email}
-              onChange={(e) => setRequester({ ...requester, email: e.target.value })}
-              placeholder="Enter email"
-            />
+            <div className="form-field form-field-wide">
+              <label htmlFor="equipment-request-email">Email</label>
+              <input
+                id="equipment-request-email"
+                type="email"
+                value={requester.email}
+                onChange={(e) => setRequester({ ...requester, email: e.target.value })}
+                placeholder="Enter email"
+              />
+            </div>
 
             {bookingMessage && (
-              <p className="equipment-message" role="status">{bookingMessage}</p>
+              <p className="equipment-message form-field-wide" role="status">{bookingMessage}</p>
             )}
 
             <button
+              className="form-field-wide"
               type="submit"
               disabled={!isAvailabilityReady || !isBookingSelectionAvailable}
             >

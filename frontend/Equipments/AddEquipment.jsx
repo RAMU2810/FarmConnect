@@ -134,177 +134,219 @@ function AddEquipment() {
 
       {message && <p className="equipment-message">{message}</p>}
 
-      <form className="equipment-form" onSubmit={handleSubmit}>
-        <h3>Owner Details</h3>
+      <form className="equipment-form compact-form" onSubmit={handleSubmit}>
+        <h3 className="form-section-title">Owner Details</h3>
 
-        <label>Your Name</label>
-        <input
-          name="ownerName"
-          value={formData.ownerName}
-          onChange={handleChange}
-          placeholder="Enter your name"
-          required
-        />
-
-        <label>Contact Number</label>
-        <input
-          type="tel"
-          name="ownerPhone"
-          value={formData.ownerPhone}
-          onChange={handleChange}
-          placeholder="Enter contact number"
-          required
-        />
-
-        <label>Email Address</label>
-        <input
-          type="email"
-          name="ownerEmail"
-          value={formData.ownerEmail}
-          onChange={handleChange}
-          placeholder="Enter email address"
-        />
-
-        <h3>Equipment Details</h3>
-
-        <label>Equipment Name</label>
-        <input
-          name="name"
-          value={formData.name}
-          onChange={handleChange}
-          placeholder="Example: Tractor"
-          required
-        />
-
-        <label>Category</label>
-        <select
-          name="category"
-          value={formData.category}
-          onChange={handleChange}
-          required
-        >
-          <option value="">Select Category</option>
-          <option value="Tractor">Tractor</option>
-          <option value="Harvester">Harvester</option>
-          <option value="Sprayer">Sprayer</option>
-          <option value="Plough">Plough</option>
-          <option value="Seeder">Seeder</option>
-          <option value="Water Pump">Water Pump</option>
-          <option value="Other">Other</option>
-        </select>
-
-        <label>Description</label>
-        <textarea
-          name="description"
-          value={formData.description}
-          onChange={handleChange}
-          placeholder="Describe your equipment"
-          required
-        />
-
-        <label>Rental Rate</label>
-        <select
-          name="rentalRateType"
-          value={formData.rentalRateType}
-          onChange={handleChange}
-          required
-        >
-          <option value="perAcre">Per Acre</option>
-          <option value="daily">Per Day</option>
-          <option value="hourly">Per Hour</option>
-        </select>
-
-        <label>
-          Price Per {rentalUnit(formData.rentalRateType)} (₹)
-        </label>
-        <input
-          type="number"
-          name="rentalPrice"
-          min="0.01"
-          step="any"
-          value={formData.rentalPrice}
-          onChange={handleChange}
-          placeholder="Enter price"
-          required
-        />
-
-        <label>Location</label>
-        <input
-          name="location"
-          value={formData.location}
-          onChange={handleChange}
-          placeholder="Enter equipment location"
-          required
-        />
-
-        <label>Available Start Date</label>
-        <input
-          type="date"
-          name="availableStartDate"
-          min={today()}
-          value={formData.availableStartDate}
-          onChange={handleChange}
-          required
-        />
-
-        <label>Available End Date</label>
-        <input
-          type="date"
-          name="availableEndDate"
-          min={formData.availableStartDate}
-          max={addCalendarDays(formData.availableStartDate, 364)}
-          value={formData.availableEndDate}
-          onChange={handleChange}
-          required
-        />
-
-        <label>Available Start Time</label>
-        <select
-          name="availableStartTime"
-          value={formData.availableStartTime}
-          onChange={handleChange}
-          required
-        >
-          {EQUIPMENT_TIME_OPTIONS.slice(0, -1).map((time) => (
-            <option key={time} value={time}>{time}</option>
-          ))}
-        </select>
-
-        <label>Available End Time</label>
-        <select
-          name="availableEndTime"
-          value={formData.availableEndTime}
-          onChange={handleChange}
-          required
-        >
-          {EQUIPMENT_TIME_OPTIONS.slice(1).map((time) => (
-            <option
-              key={time}
-              value={time}
-              disabled={timeToHour(time) <= timeToHour(formData.availableStartTime)}
-            >
-              {time}
-            </option>
-          ))}
-        </select>
-
-        <label>Upload Equipment Image</label>
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={handleImageChange}
-        />
-        {imagePreview && (
-          <img
-            className="equipment-image-preview"
-            src={imagePreview}
-            alt="Equipment preview"
+        <div className="form-field">
+          <label htmlFor="equipment-owner-name">Your Name</label>
+          <input
+            id="equipment-owner-name"
+            name="ownerName"
+            value={formData.ownerName}
+            onChange={handleChange}
+            placeholder="Enter your name"
+            required
           />
-        )}
+        </div>
 
-        <button type="submit" disabled={loading}>
-          {loading ? "Adding..." : "Add Equipment"}
-        </button>
+        <div className="form-field">
+          <label htmlFor="equipment-owner-phone">Contact Number</label>
+          <input
+            id="equipment-owner-phone"
+            type="tel"
+            name="ownerPhone"
+            value={formData.ownerPhone}
+            onChange={handleChange}
+            placeholder="Enter contact number"
+            required
+          />
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="equipment-owner-email">Email Address</label>
+          <input
+            id="equipment-owner-email"
+            type="email"
+            name="ownerEmail"
+            value={formData.ownerEmail}
+            onChange={handleChange}
+            placeholder="Enter email address"
+          />
+        </div>
+
+        <h3 className="form-section-title">Equipment Details</h3>
+
+        <div className="form-field">
+          <label htmlFor="equipment-name">Equipment Name</label>
+          <input
+            id="equipment-name"
+            name="name"
+            value={formData.name}
+            onChange={handleChange}
+            placeholder="Example: Tractor"
+            required
+          />
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="equipment-category">Category</label>
+          <select
+            id="equipment-category"
+            name="category"
+            value={formData.category}
+            onChange={handleChange}
+            required
+          >
+            <option value="">Select Category</option>
+            <option value="Tractor">Tractor</option>
+            <option value="Harvester">Harvester</option>
+            <option value="Sprayer">Sprayer</option>
+            <option value="Plough">Plough</option>
+            <option value="Seeder">Seeder</option>
+            <option value="Water Pump">Water Pump</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div className="form-field form-field-wide">
+          <label htmlFor="equipment-description">Description</label>
+          <textarea
+            id="equipment-description"
+            name="description"
+            value={formData.description}
+            onChange={handleChange}
+            placeholder="Describe your equipment"
+            required
+          />
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="equipment-rate-type">Rental Rate</label>
+          <select
+            id="equipment-rate-type"
+            name="rentalRateType"
+            value={formData.rentalRateType}
+            onChange={handleChange}
+            required
+          >
+            <option value="perAcre">Per Acre</option>
+            <option value="daily">Per Day</option>
+            <option value="hourly">Per Hour</option>
+          </select>
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="equipment-rental-price">{`Price Per ${rentalUnit(formData.rentalRateType)} (₹)`}</label>
+          <input
+            id="equipment-rental-price"
+            type="number"
+            name="rentalPrice"
+            min="0.01"
+            step="any"
+            value={formData.rentalPrice}
+            onChange={handleChange}
+            placeholder="Enter price"
+            required
+          />
+        </div>
+
+        <div className="form-field form-field-wide">
+          <label htmlFor="equipment-location">Location</label>
+          <input
+            id="equipment-location"
+            name="location"
+            value={formData.location}
+            onChange={handleChange}
+            placeholder="Enter equipment location"
+            required
+          />
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="equipment-start-date">Available Start Date</label>
+          <input
+            id="equipment-start-date"
+            type="date"
+            name="availableStartDate"
+            min={today()}
+            value={formData.availableStartDate}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="equipment-end-date">Available End Date</label>
+          <input
+            id="equipment-end-date"
+            type="date"
+            name="availableEndDate"
+            min={formData.availableStartDate}
+            max={addCalendarDays(formData.availableStartDate, 364)}
+            value={formData.availableEndDate}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="equipment-start-time">Available Start Time</label>
+          <select
+            id="equipment-start-time"
+            name="availableStartTime"
+            value={formData.availableStartTime}
+            onChange={handleChange}
+            required
+          >
+            {EQUIPMENT_TIME_OPTIONS.slice(0, -1).map((time) => (
+              <option key={time} value={time}>{time}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="equipment-end-time">Available End Time</label>
+          <select
+            id="equipment-end-time"
+            name="availableEndTime"
+            value={formData.availableEndTime}
+            onChange={handleChange}
+            required
+          >
+            {EQUIPMENT_TIME_OPTIONS.slice(1).map((time) => (
+              <option
+                key={time}
+                value={time}
+                disabled={timeToHour(time) <= timeToHour(formData.availableStartTime)}
+              >
+                {time}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="form-field form-field-wide">
+          <label htmlFor="equipment-image">Upload Equipment Image</label>
+          <input
+            id="equipment-image"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleImageChange}
+          />
+          {imagePreview && (
+            <img
+              className="equipment-image-preview"
+              src={imagePreview}
+              alt="Equipment preview"
+            />
+          )}
+        </div>
+
+        <div className="form-actions">
+          <button type="submit" disabled={loading}>
+            {loading ? "Adding..." : "Add Equipment"}
+          </button>
+        </div>
       </form>
     </div>
   );

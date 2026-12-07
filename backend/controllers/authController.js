@@ -8,24 +8,37 @@ import {
   insertRecord,
   removeRecord,
   removeRecords,
-  updateRecord
+  updateRecord,
+  withTransaction
 } from '../data/repository.js';
 import { AppError, badRequest } from '../utils/errors.js';
 import { isValidEmail, requireString } from '../utils/validation.js';
 import { generateOTP, hashOTP, verifyOTP } from '../utils/generateOTP.js';
 import { sendOtpEmail } from '../utils/emailService.js';
+import { createWorkerProfileRecord, validateWorkerProfile } from './workerController.js';
+import { normalizePersonName } from '../../shared/nameUtils.js';
+import {
+  getActiveRole,
+  getUserRoles,
+  normalizeRole,
+  normalizeUserRoles,
+  publicRoles
+} from '../utils/roles.js';
 
 const OTP_LIFETIME_MS = 5 * 60 * 1000;
 const OTP_RESEND_WAIT_MS = 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
-const registrationRoles = ['farmer', 'buyer', 'worker', 'equipment_owner'];
+const registrationRoles = publicRoles;
 const accountRoles = new Set([...registrationRoles, 'admin']);
 const validOtpPurposes = new Set(['registration', 'password_reset']);
 
-const publicUser = ({ passwordHash, ...user }) => user;
+const publicUser = (user) => {
+  const { passwordHash, ...safeUser } = normalizeUserRoles(user);
+  return safeUser;
+};
 
 const createToken = (user) =>
-  jwt.sign({ sub: user.id, role: user.role }, config.jwtSecret, {
+  jwt.sign({ sub: user.id, role: getActiveRole(user) }, config.jwtSecret, {
     expiresIn: config.jwtExpiresIn
   });
 
@@ -119,7 +132,7 @@ const issueChallenge = async ({ purpose, email, registration }) => {
     await insertRecord('authChallenges', challenge);
 
     try {
-      await sendOtpEmail(email, otp);
+      await sendOtpEmail(email, otp, purpose);
     } catch (error) {
       console.error(`FarmConnect OTP email delivery failed (${error.code || error.name || 'SMTP error'}).`);
       throw error instanceof AppError
@@ -186,16 +199,32 @@ const verifyChallenge = async (verificationId, otp, purpose) => {
 
 export const register = async (req, res) => {
   const body = req.body || {};
-  const name = requireString(body.name, 'name', { max: 100 });
+  const name = normalizePersonName(requireString(body.name, 'name', { max: 100 }));
   const email = normalizeEmail(body.email);
   const mobileNumber = body.mobileNumber ? validateMobileNumber(body.mobileNumber) : '';
   const password = validatePassword(body.password);
-  const role = body.role;
+  const requestedRoles = body.roles === undefined
+    ? typeof body.role === 'string' ? [body.role] : []
+    : body.roles;
 
   if (!isValidEmail(email)) throw badRequest('A valid email address is required.');
-  if (!registrationRoles.includes(role)) {
-    throw badRequest(`role must be one of: ${registrationRoles.join(', ')}. Admin accounts cannot be registered publicly.`);
+  if (!Array.isArray(requestedRoles) || !requestedRoles.length ||
+      requestedRoles.length > registrationRoles.length) {
+    throw badRequest(`roles must contain one or more of: ${registrationRoles.join(', ')}.`);
   }
+  const roles = [...new Set(requestedRoles.map(normalizeRole))];
+  if (roles.some((role) => !registrationRoles.includes(role))) {
+    throw badRequest(`roles must contain only: ${registrationRoles.join(', ')}. Admin accounts cannot be registered publicly.`);
+  }
+  const role = roles[0];
+  const workerProfile = roles.includes('worker')
+    ? validateWorkerProfile({
+      ...(body.workerProfile || {}),
+      fullName: name,
+      mobileNumber: body.workerProfile?.mobileNumber || mobileNumber,
+      location: body.workerProfile?.location || (typeof body.location === 'string' ? body.location : '')
+    })
+    : null;
   if (await findRecord('users', (user) => user.email === email) ||
       await findRecord('pendingRegistrations', (registration) => registration.email === email)) {
     throw new AppError(409, 'An account with this email already exists or is awaiting verification.');
@@ -208,6 +237,8 @@ export const register = async (req, res) => {
     mobileNumber,
     passwordHash: await bcrypt.hash(password, 12),
     role,
+    roles,
+    workerProfile,
     location: typeof body.location === 'string' ? body.location.trim() : '',
     createdAt: new Date().toISOString(),
     lastOtpSentAt: null
@@ -243,20 +274,30 @@ export const verifyRegistration = async (req, res) => {
     { includeSecrets: true }
   );
   if (!registration) throw new AppError(400, 'Invalid or expired OTP.');
-  await removeRecord('pendingRegistrations', registration.id);
+  const roles = getUserRoles(registration).filter((role) => registrationRoles.includes(role));
+  if (!roles.length) throw new AppError(400, 'Invalid or expired OTP.');
+  const role = roles[0];
   const user = {
     id: registration.id,
     name: registration.name,
     email: registration.email,
     mobileNumber: registration.mobileNumber,
     passwordHash: registration.passwordHash,
-    role: registration.role,
+    role,
+    roles,
+    activeRole: role,
     location: registration.location,
     isVerified: true,
     isBlocked: false,
     createdAt: registration.createdAt
   };
-  await insertRecord('users', user);
+  await withTransaction(async (session) => {
+    await insertRecord('users', user, { session });
+    if (roles.includes('worker')) {
+      await createWorkerProfileRecord(user, registration.workerProfile || {}, { session });
+    }
+  });
+  await removeRecord('pendingRegistrations', registration.id);
   return res.json({
     success: true,
     message: 'Email verified successfully.',
@@ -311,11 +352,13 @@ const authenticateLogin = async (body) => {
     throw new AppError(403, 'Please verify your email to complete registration before logging in.');
   }
   if (user.isBlocked) throw new AppError(403, 'This account has been blocked.');
-  if (!accountRoles.has(user.role)) {
+  const normalizedUser = normalizeUserRoles(user);
+  if (!normalizedUser.roles.length ||
+      normalizedUser.roles.some((role) => !accountRoles.has(role))) {
     throw new AppError(403, 'This account has an invalid role. Please contact support.');
   }
 
-  return user;
+  return normalizedUser;
 };
 
 export const login = async (req, res) => {
@@ -348,7 +391,7 @@ export const requestPasswordReset = async (req, res) => {
   }
   return res.status(202).json({
     success: true,
-    message: 'If an account exists for this email, a password reset code has been sent.',
+    message: 'If a verified account exists for this email, a reset code will be sent. Check your inbox and spam folder; if you requested one recently, use the latest code.',
     data: { verificationId }
   });
 };
@@ -372,6 +415,90 @@ export const getProfile = (req, res) => res.json({
   message: 'Profile retrieved successfully.',
   data: { user: publicUser(req.user) }
 });
+
+export const getRoles = async (req, res) => {
+  const roles = getUserRoles(req.user);
+  const workerProfile = roles.includes('worker')
+    ? await findRecord('workers', (worker) => worker.userId === req.user.id)
+    : null;
+  const roleStatuses = roles.map((role) => ({
+    role,
+    status: role === 'worker' && !workerProfile ? 'profile_required' : 'active'
+  }));
+  return res.json({
+    success: true,
+    data: {
+      roles: roleStatuses,
+      activeRole: getActiveRole(req.user)
+    }
+  });
+};
+
+export const addRole = async (req, res) => {
+  const body = req.body || {};
+  const role = normalizeRole(body.role);
+  if (!registrationRoles.includes(role)) {
+    throw badRequest(`role must be one of: ${registrationRoles.join(', ')}. Admin cannot be assigned.`);
+  }
+  if (req.user.role === 'admin') {
+    throw new AppError(403, 'Admin accounts cannot add marketplace roles.');
+  }
+
+  const roles = getUserRoles(req.user);
+  const hasRole = roles.includes(role);
+  const existingWorker = role === 'worker'
+    ? await findRecord('workers', (worker) => worker.userId === req.user.id)
+    : null;
+
+  if (hasRole && (role !== 'worker' || existingWorker || !body.workerProfile)) {
+    throw new AppError(409, 'This role is already assigned to your account.');
+  }
+
+  const workerProfile = role === 'worker'
+    ? validateWorkerProfile({
+      ...(body.workerProfile || {}),
+      fullName: normalizePersonName(req.user.name),
+      mobileNumber: body.workerProfile?.mobileNumber || req.user.mobileNumber,
+      location: body.workerProfile?.location || req.user.location
+    })
+    : null;
+  const updatedRoles = hasRole ? roles : [...roles, role];
+  const activeRole = getActiveRole(req.user) || role;
+
+  const user = await withTransaction(async (session) => {
+    if (role === 'worker') {
+      await createWorkerProfileRecord(req.user, workerProfile, { session });
+    }
+    return updateRecord('users', req.user.id, {
+      roles: updatedRoles,
+      activeRole
+    }, { session });
+  });
+
+  return res.status(hasRole ? 200 : 201).json({
+    success: true,
+    message: hasRole ? 'Worker profile completed successfully.' : 'Role added successfully.',
+    data: { user: publicUser(user) }
+  });
+};
+
+export const switchActiveRole = async (req, res) => {
+  const role = normalizeRole((req.body || {}).role);
+  if (!role || !getUserRoles(req.user).includes(role)) {
+    throw new AppError(403, 'You do not have access to that role.');
+  }
+  if (role === 'worker' &&
+      !await findRecord('workers', (worker) => worker.userId === req.user.id)) {
+    throw new AppError(409, 'Complete your worker profile before switching to this role.');
+  }
+
+  const user = await updateRecord('users', req.user.id, { activeRole: role });
+  return res.json({
+    success: true,
+    message: 'Active role updated successfully.',
+    data: { user: publicUser(user) }
+  });
+};
 
 export const updateProfile = async (req, res) => {
   const allowedFields = [
@@ -416,7 +543,8 @@ export const updateProfile = async (req, res) => {
     }
     const max = field === 'address' || field === 'farmSize' ? 500 : 100;
     const min = ['name', 'mobileNumber'].includes(field) ? 1 : 0;
-    values[field] = requireString(body[field], field, { max, min });
+    const value = requireString(body[field], field, { max, min });
+    values[field] = field === 'name' ? normalizePersonName(value) : value;
   }
   if (Object.hasOwn(values, 'mobileNumber')) {
     values.mobileNumber = validateMobileNumber(values.mobileNumber);
@@ -424,15 +552,17 @@ export const updateProfile = async (req, res) => {
   if (Object.hasOwn(values, 'pincode') && values.pincode && !/^\d{6}$/.test(values.pincode)) {
     throw badRequest('pincode must contain exactly 6 digits.');
   }
-  if (req.user.role === 'worker') {
+  if (getUserRoles(req.user).includes('worker')) {
     const worker = await findRecord('workers', (entry) => entry.userId === req.user.id);
     if (worker) {
       const workerValues = {};
       if (Object.hasOwn(values, 'name')) workerValues.fullName = values.name;
-      if (Object.hasOwn(values, 'mobileNumber')) workerValues.mobileNumber = values.mobileNumber;
-      if (Object.hasOwn(values, 'address')) workerValues.location = values.address;
-      if (Object.hasOwn(values, 'location')) workerValues.location = values.location;
-      if (Object.hasOwn(values, 'skills')) workerValues.skills = values.skills;
+      if (req.user.role === 'worker') {
+        if (Object.hasOwn(values, 'mobileNumber')) workerValues.mobileNumber = values.mobileNumber;
+        if (Object.hasOwn(values, 'address')) workerValues.location = values.address;
+        if (Object.hasOwn(values, 'location')) workerValues.location = values.location;
+        if (Object.hasOwn(values, 'skills')) workerValues.skills = values.skills;
+      }
       if (Object.keys(workerValues).length) {
         await updateRecord('workers', worker.id, {
           ...workerValues,

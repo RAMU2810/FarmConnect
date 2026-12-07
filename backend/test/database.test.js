@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import process from 'node:process';
 import { test } from 'node:test';
 import { connectDatabase } from '../config/database.js';
 import { config } from '../config/env.js';
@@ -24,6 +25,8 @@ test('MongoDB models cover every persisted backend collection', () => {
   assert.equal(models.users.schema.path('passwordHash').options.select, false);
   assert.equal(models.users.schema.path('skills').instance, 'Array');
   assert.equal(models.orders.schema.path('orderNumber').options.unique, true);
+  assert.equal(models.orders.schema.path('deliveryOtpHash').options.select, false);
+  assert.equal(models.orders.schema.path('deliveryOtpAttempts').options.default, 0);
   assert.equal(models.carts.collection.name, 'carts');
   assert.equal(models.jobs.collection.name, 'jobs');
   assert.equal(models.notifications.collection.name, 'notifications');
@@ -40,6 +43,8 @@ test('MongoDB models cover every persisted backend collection', () => {
     'booking_completed',
     'order_created',
     'order_status_updated',
+    'order_dispatched',
+    'order_delivered',
     'order_cancelled',
     'bid_received',
     'bid_updated',

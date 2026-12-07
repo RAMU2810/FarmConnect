@@ -38,7 +38,7 @@ function Home() {
         <div className="hero-content">
 
           <h1>
-            Connecting Farmers, Customers and Workers
+            Connecting Farmers, Customers,Workers and Equipment Owners
           </h1>
 
           <p>
@@ -61,11 +61,15 @@ function Home() {
 
         </div>
 
+        {/* LOCAL FARMER IMAGE */}
         <div className="hero-image">
 
           <img
-            src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1000"
-            alt="Agricultural farmland"
+            src="/images/Farmer_16x9.jpg"
+            alt="Farmer spraying crops in a green agricultural field"
+            onError={(e) => {
+              console.error("Farmer image not found:", e.target.src);
+            }}
           />
 
         </div>

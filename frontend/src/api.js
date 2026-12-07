@@ -1,6 +1,8 @@
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 ).replace(/\/+$/, '');
+const SOCKET_BASE_URL = typeof window === 'undefined' ? 'http://localhost' : window.location.origin;
+export const API_SOCKET_URL = new URL(API_BASE_URL, SOCKET_BASE_URL).origin;
 
 export const resolveImageUrl = (imageUrl) => {
   if (!imageUrl || !imageUrl.startsWith('/') || imageUrl.startsWith('//')) return imageUrl || '';

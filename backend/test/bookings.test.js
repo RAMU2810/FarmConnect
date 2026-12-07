@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import process from 'node:process';
 import { after, before, test } from 'node:test';
 import jwt from 'jsonwebtoken';
 
@@ -49,10 +50,10 @@ const callApi = async (path, { method = 'GET', token, body } = {}) => {
 
 before(async () => {
   users.push(
-    { id: farmerId, role: 'farmer', isVerified: true, isBlocked: false },
-    { id: secondFarmerId, role: 'farmer', isVerified: true, isBlocked: false },
+    { id: farmerId, name: 'Booking Farmer', mobileNumber: '+91 9888888888', role: 'farmer', isVerified: true, isBlocked: false },
+    { id: secondFarmerId, name: 'Second Farmer', mobileNumber: '+91 9777777777', role: 'farmer', isVerified: true, isBlocked: false },
     { id: workerId, role: 'worker', isVerified: true, isBlocked: false },
-    { id: equipmentOwnerId, role: 'equipment_owner', isVerified: true, isBlocked: false },
+    { id: equipmentOwnerId, name: 'Equipment Owner', mobileNumber: '+91 9666666666', role: 'equipment_owner', isVerified: true, isBlocked: false },
     { id: buyerId, role: 'buyer', isVerified: true, isBlocked: false },
     { id: adminId, role: 'admin', isVerified: true, isBlocked: false }
   );
@@ -160,6 +161,7 @@ test('farmers book workers and equipment through provider status lifecycles', as
   assert.equal(workerBooking.workType, 'Harvesting');
   assert.equal(workerBooking.description, 'Harvest the north field and sort the produce.');
   assert.equal(workerBooking.bookingEndDate, dateTwo);
+  assert.equal(Object.hasOwn(workerBooking, 'requesterContactInformation'), false);
   const workerRequestNotification = await callApi('/api/notifications', { token: workerToken });
   assert.equal(workerRequestNotification.data.data.unreadCount, 1);
   assert.equal(
@@ -215,6 +217,10 @@ test('farmers book workers and equipment through provider status lifecycles', as
   });
   assert.equal(acceptedWorker.status, 200);
   assert.equal(acceptedWorker.data.data.booking.status, 'Accepted');
+  assert.equal(acceptedWorker.data.data.booking.requesterContactInformation, '+91 9888888888');
+  assert.equal(acceptedWorker.data.data.booking.providerContactInformation, '+91 9876543210');
+  const acceptedFarmerBooking = await callApi('/api/bookings/my-bookings', { token: farmerToken });
+  assert.equal(acceptedFarmerBooking.data.data.bookings[0].providerContactInformation, '+91 9876543210');
   const farmerBookingNotification = await callApi('/api/notifications', { token: farmerToken });
   assert.equal(
     farmerBookingNotification.data.data.notifications
@@ -292,6 +298,8 @@ test('farmers book workers and equipment through provider status lifecycles', as
     token: equipmentOwnerToken
   });
   assert.equal(equipmentAccepted.status, 200);
+  assert.equal(equipmentAccepted.data.data.booking.requesterContactInformation, '+91 9888888888');
+  assert.equal(equipmentAccepted.data.data.booking.providerContactInformation, '+91 9666666666');
   const equipmentBookingConfirmation = await callApi('/api/notifications', {
     token: farmerToken
   });
@@ -365,6 +373,10 @@ test('farmers book workers and equipment through provider status lifecycles', as
   });
   assert.equal(allAsAdmin.status, 200);
   assert.equal(allAsAdmin.data.data.count, 3);
+  assert.equal(
+    Object.hasOwn(allAsAdmin.data.data.bookings.find((booking) => booking.id === workerBooking.id), 'providerContactInformation'),
+    false
+  );
   assert.equal(bookings.length, 3);
 });
 

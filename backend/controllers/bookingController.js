@@ -35,6 +35,7 @@ const getProviderDetails = async (serviceType, serviceId) => {
       providerId: worker.userId,
       providerRole: 'worker',
       serviceName: worker.fullName,
+      serviceCategory: 'Agricultural worker',
       serviceId: worker.id,
       rateType: worker.wageType,
       rate: worker.wageAmount,
@@ -49,6 +50,7 @@ const getProviderDetails = async (serviceType, serviceId) => {
     providerId: item.ownerId,
     providerRole: provider?.role || 'equipment_owner',
     serviceName: item.equipmentName,
+    serviceCategory: item.category,
     serviceId: item.id,
     rateType: item.rentalRateType,
     rate: item.rentalPrice,
@@ -103,6 +105,27 @@ const findBooking = async (id) => {
   if (!booking) throw notFound('Booking not found.');
   return booking;
 };
+
+const serializeBookingForUser = async (booking, userId) => {
+  const result = { ...booking };
+  const participants = await Promise.all([
+    findRecord('users', (user) => user.id === booking.farmerId),
+    findRecord('users', (user) => user.id === booking.providerId)
+  ]);
+  result.requesterName = participants[0]?.name || 'FarmConnect user';
+  result.providerName = participants[1]?.name || 'FarmConnect provider';
+  if (
+    ['Accepted', 'Completed'].includes(booking.status) &&
+    (userId === booking.farmerId || userId === booking.providerId)
+  ) {
+    result.requesterContactInformation = participants[0]?.mobileNumber || '';
+    result.providerContactInformation = participants[1]?.mobileNumber || '';
+  }
+  return result;
+};
+
+const serializeBookingsForUser = (bookings, userId) =>
+  Promise.all(bookings.map((booking) => serializeBookingForUser(booking, userId)));
 
 export const createBooking = async (req, res) => {
   const body = req.body || {};
@@ -203,6 +226,8 @@ export const createBooking = async (req, res) => {
     providerRole: rateTypeDetails.providerRole,
     serviceType: body.serviceType,
     serviceId: rateTypeDetails.serviceId,
+    serviceName: rateTypeDetails.serviceName,
+    serviceCategory: rateTypeDetails.serviceCategory || '',
     workType,
     description,
     bookingDate: requestedDates[0],
@@ -268,7 +293,10 @@ export const listBookings = async (req, res) => {
   return res.json({
     success: true,
     message: 'Bookings retrieved successfully.',
-    data: { count: items.length, bookings: items }
+    data: {
+      count: items.length,
+      bookings: await serializeBookingsForUser(items, req.user.id)
+    }
   });
 };
 
@@ -278,7 +306,10 @@ export const getMyBookings = async (req, res) => {
   return res.json({
     success: true,
     message: 'Your booking history retrieved successfully.',
-    data: { count: items.length, bookings: items }
+    data: {
+      count: items.length,
+      bookings: await serializeBookingsForUser(items, req.user.id)
+    }
   });
 };
 
@@ -294,7 +325,7 @@ export const getBooking = async (req, res) => {
   return res.json({
     success: true,
     message: 'Booking retrieved successfully.',
-    data: { booking }
+    data: { booking: await serializeBookingForUser(booking, req.user.id) }
   });
 };
 
@@ -415,7 +446,7 @@ const updateBookingStatus = async (req, res, nextStatus) => {
   return res.json({
     success: true,
     message: `Booking ${nextStatus.toLowerCase()} successfully.`,
-    data: { booking: updated }
+    data: { booking: await serializeBookingForUser(updated, req.user.id) }
   });
 };
 

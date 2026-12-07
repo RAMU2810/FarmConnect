@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getApi, requestApi } from "../src/api";
+import { normalizePersonName } from "../../shared/nameUtils.js";
 
 const emptyProfile = { name: "", phone: "", email: "", address: "" };
 
@@ -60,7 +61,7 @@ function EquipmentOwnerProfile() {
       const result = await requestApi("/auth/profile", {
         method: "PUT",
         body: {
-          name: profile.name.trim(),
+          name: normalizePersonName(profile.name),
           mobileNumber: profile.phone.trim(),
           email: profile.email.trim(),
           address: profile.address.trim()
@@ -101,60 +102,74 @@ function EquipmentOwnerProfile() {
       {loading ? (
         <p>Loading profile...</p>
       ) : (
-        <form className="equipment-form" onSubmit={handleSave}>
-          <label htmlFor="equipment-profile-name">Name</label>
-          <input
-            id="equipment-profile-name"
-            name="name"
-            value={profile.name}
-            onChange={handleChange}
-            maxLength={100}
-            required
-            disabled={!isEditing || saving}
-          />
+        <form className="equipment-form compact-form" onSubmit={handleSave}>
+          <div className="form-field">
+            <label htmlFor="equipment-profile-name">Name</label>
+            <input
+              id="equipment-profile-name"
+              name="name"
+              value={profile.name}
+              onChange={handleChange}
+              onBlur={() => setProfile((current) => ({
+                ...current,
+                name: normalizePersonName(current.name)
+              }))}
+              maxLength={100}
+              required
+              disabled={!isEditing || saving}
+            />
+          </div>
 
-          <label htmlFor="equipment-profile-phone">Phone Number</label>
-          <input
-            id="equipment-profile-phone"
-            name="phone"
-            value={profile.phone}
-            onChange={handleChange}
-            maxLength={25}
-            required
-            disabled={!isEditing || saving}
-          />
+          <div className="form-field">
+            <label htmlFor="equipment-profile-phone">Phone Number</label>
+            <input
+              id="equipment-profile-phone"
+              name="phone"
+              value={profile.phone}
+              onChange={handleChange}
+              maxLength={25}
+              required
+              disabled={!isEditing || saving}
+            />
+          </div>
 
-          <label htmlFor="equipment-profile-email">Email</label>
-          <input
-            id="equipment-profile-email"
-            type="email"
-            name="email"
-            value={profile.email}
-            onChange={handleChange}
-            maxLength={254}
-            required
-            disabled={!isEditing || saving}
-          />
+          <div className="form-field">
+            <label htmlFor="equipment-profile-email">Email</label>
+            <input
+              id="equipment-profile-email"
+              type="email"
+              name="email"
+              value={profile.email}
+              onChange={handleChange}
+              maxLength={254}
+              required
+              disabled={!isEditing || saving}
+            />
+          </div>
 
-          <label htmlFor="equipment-profile-address">Address</label>
-          <textarea
-            id="equipment-profile-address"
-            name="address"
-            value={profile.address}
-            onChange={handleChange}
-            maxLength={500}
-            disabled={!isEditing || saving}
-          />
+          <div className="form-field form-field-wide">
+            <label htmlFor="equipment-profile-address">Address</label>
+            <textarea
+              id="equipment-profile-address"
+              name="address"
+              value={profile.address}
+              onChange={handleChange}
+              maxLength={500}
+              disabled={!isEditing || saving}
+            />
+          </div>
 
-          {isEditing ? (
-            <button type="submit" disabled={saving}>
-              {saving ? "Saving..." : "Save Changes"}
-            </button>
-          ) : (
-            <button type="button" onClick={startEditing}>
-              Edit
-            </button>
-          )}
+          <div className="form-actions">
+            {isEditing ? (
+              <button type="submit" disabled={saving}>
+                {saving ? "Saving..." : "Save Changes"}
+              </button>
+            ) : (
+              <button type="button" onClick={startEditing}>
+                Edit
+              </button>
+            )}
+          </div>
         </form>
       )}
     </div>

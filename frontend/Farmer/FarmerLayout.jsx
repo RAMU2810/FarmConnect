@@ -1,7 +1,9 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
+import LanguageSwitcher from "../../localization/LanguageSwitcher";
 import ProfileDropdown from "../components/ProfileDropdown";
 import NotificationBell from "../components/NotificationBell";
+import RoleSwitcher from "../components/RoleSwitcher";
 import "./farmer.css";
 
 function FarmerLayout() {
@@ -32,7 +34,7 @@ function FarmerLayout() {
   return (
     <div className="farmer-layout">
       <aside className="farmer-sidebar">
-        <h2>🌱 FarmConnect</h2>
+        <h2><Link className="brand-link" to="/">🌱 FarmConnect</Link></h2>
 
         <p>Welcome, {farmer?.name || "Farmer"}</p>
 
@@ -60,6 +62,10 @@ function FarmerLayout() {
           Manage Jobs
         </NavLink>
 
+        <NavLink to="/farmer/workers" style={linkStyle}>
+          Find Workers
+        </NavLink>
+
         <NavLink to="/farmer/profile" style={linkStyle}>
           My Profile
         </NavLink>
@@ -72,7 +78,9 @@ function FarmerLayout() {
       <main className="farmer-main">
         <header className="farmer-header">
           <h2>Farmer Dashboard</h2>
+          <LanguageSwitcher />
           <div className="dashboard-header-actions">
+            <RoleSwitcher />
             <NotificationBell />
             <ProfileDropdown profilePath="/farmer/profile" onLogout={handleLogout} />
           </div>

@@ -1,6 +1,8 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import LanguageSwitcher from "../../localization/LanguageSwitcher";
 import ProfileDropdown from "../components/ProfileDropdown";
 import NotificationBell from "../components/NotificationBell";
+import RoleSwitcher from "../components/RoleSwitcher";
 import "./worker.css";
 
 function WorkerLayout() {
@@ -15,7 +17,7 @@ function WorkerLayout() {
   return (
     <div className="worker-layout">
       <aside className="worker-sidebar">
-        <h2>🌱 FarmConnect</h2>
+        <h2><Link className="brand-link" to="/">🌱 FarmConnect</Link></h2>
         <p>Worker Panel</p>
 
         <nav>
@@ -33,7 +35,9 @@ function WorkerLayout() {
       <main className="worker-main">
         <header className="worker-header">
           <h2>Worker Dashboard</h2>
+          <LanguageSwitcher />
           <div className="dashboard-header-actions">
+            <RoleSwitcher />
             <NotificationBell />
             <ProfileDropdown profilePath="/worker/profile" onLogout={handleLogout} />
           </div>

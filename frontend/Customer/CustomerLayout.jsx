@@ -1,8 +1,10 @@
 
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
+import LanguageSwitcher from "../../localization/LanguageSwitcher";
 import ProfileDropdown from "../components/ProfileDropdown";
 import NotificationBell from "../components/NotificationBell";
+import RoleSwitcher from "../components/RoleSwitcher";
 import "./customer.css";
 
 function CustomerLayout() {
@@ -37,7 +39,7 @@ function CustomerLayout() {
   return (
     <div className="customer-layout">
       <aside className="customer-sidebar">
-        <h2>🌱 FarmConnect</h2>
+        <h2><Link className="brand-link" to="/">🌱 FarmConnect</Link></h2>
         <p>Welcome, {customer?.name || "Customer"}</p>
 
         <NavLink to="/customer/dashboard" style={linkStyle}>
@@ -68,7 +70,9 @@ function CustomerLayout() {
       <main className="customer-main">
         <header className="customer-header">
           <h2>Customer Dashboard</h2>
+          <LanguageSwitcher />
           <div className="dashboard-header-actions">
+            <RoleSwitcher />
             <NotificationBell />
             <ProfileDropdown profilePath="/customer/profile" onLogout={handleLogout} />
           </div>

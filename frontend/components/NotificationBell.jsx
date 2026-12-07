@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, Check, CheckCheck, Trash2, X } from "lucide-react";
-import { deleteApi, getApi, patchApi } from "../src/api";
+import { io } from "socket.io-client";
+import { API_SOCKET_URL, deleteApi, getApi, patchApi } from "../src/api";
 
 const formatTimestamp = (value) => {
   const date = new Date(value);
@@ -42,12 +43,18 @@ function NotificationBell() {
   }, []);
 
   useEffect(() => {
-    loadNotifications();
+    Promise.resolve().then(loadNotifications);
     const intervalId = window.setInterval(loadNotifications, 10000);
     window.addEventListener("focus", loadNotifications);
+    const token = localStorage.getItem("authToken");
+    const socket = token
+      ? io(API_SOCKET_URL, { auth: { token } })
+      : null;
+    socket?.on("notification:new", loadNotifications);
     return () => {
       window.clearInterval(intervalId);
       window.removeEventListener("focus", loadNotifications);
+      socket?.disconnect();
     };
   }, [loadNotifications]);
 

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import process from 'node:process';
 import { models } from '../models/index.js';
 import {
   authChallenges,
@@ -33,6 +34,7 @@ const memoryCollections = {
 };
 
 let useInMemoryRepository = false;
+const transactionCallbacks = new WeakMap();
 
 export const enableInMemoryRepositoryForTests = () => {
   if (process.env.NODE_ENV !== 'test') {
@@ -53,20 +55,32 @@ export const withTransaction = async (callback) => {
   if (isInMemoryRepository()) return callback(undefined);
 
   const session = await mongoose.startSession();
+  const callbacks = [];
+  transactionCallbacks.set(session, callbacks);
   try {
     let result;
     await session.withTransaction(async () => {
+      callbacks.length = 0;
       result = await callback(session);
     });
+    for (const afterCommit of callbacks) await afterCommit();
     return result;
   } finally {
+    transactionCallbacks.delete(session);
     await session.endSession();
   }
 };
 
+export const afterTransactionCommit = (callback, { session } = {}) => {
+  const callbacks = session && transactionCallbacks.get(session);
+  if (callbacks) callbacks.push(callback);
+  else callback();
+};
+
 const serializeRecord = (record) => {
   if (!record) return null;
-  const { _id, ...value } = record;
+  const value = { ...record };
+  delete value._id;
   return value;
 };
 const getCollection = (name) => {
@@ -79,6 +93,7 @@ export const listRecords = async (name, { includeSecrets = false, session } = {}
   if (!isInMemoryRepository()) {
     const query = models[name].find();
     if (includeSecrets) query.select('+passwordHash +otpHash');
+    if (includeSecrets && name === 'orders') query.select('+deliveryOtpHash');
     if (session) query.session(session);
     return (await query.lean()).map(serializeRecord);
   }
@@ -123,6 +138,75 @@ export const updateRecord = async (name, id, updates, { session } = {}) => {
   if (!record) return null;
   Object.assign(record, updates);
   return record;
+};
+
+export const updateOrderIfStatus = async (id, expectedStatus, updates, { session } = {}) => {
+  if (!isInMemoryRepository()) {
+    const filter = { id, status: expectedStatus };
+    const updated = await models.orders.findOneAndUpdate(
+      filter,
+      { $set: updates },
+      { new: true, runValidators: true, ...(session ? { session } : {}) }
+    ).lean();
+    return serializeRecord(updated);
+  }
+  const order = orders.find((entry) => entry.id === id);
+  if (!order || order.status !== expectedStatus) return null;
+  Object.assign(order, updates);
+  return order;
+};
+
+export const reserveProduceInventory = async (id, quantity, { session } = {}) => {
+  const updatedAt = new Date().toISOString();
+  if (!isInMemoryRepository()) {
+    const remaining = { $subtract: ['$quantity', quantity] };
+    const updated = await models.produceListings.findOneAndUpdate(
+      { id, status: 'available', quantity: { $gte: quantity } },
+      [{
+        $set: {
+          quantity: remaining,
+          status: { $cond: [{ $eq: [remaining, 0] }, 'sold', 'available'] },
+          updatedAt
+        }
+      }],
+      { new: true, updatePipeline: true, ...(session ? { session } : {}) }
+    ).lean();
+    return serializeRecord(updated);
+  }
+  const listing = produceListings.find((entry) =>
+    entry.id === id && entry.status === 'available' && entry.quantity >= quantity
+  );
+  if (!listing) return null;
+  listing.quantity -= quantity;
+  listing.status = listing.quantity === 0 ? 'sold' : 'available';
+  listing.updatedAt = updatedAt;
+  return listing;
+};
+
+export const restoreProduceInventory = async (id, quantity, { session } = {}) => {
+  const updatedAt = new Date().toISOString();
+  if (!isInMemoryRepository()) {
+    const updated = await models.produceListings.findOneAndUpdate(
+      { id, status: { $in: ['available', 'sold', 'closed'] } },
+      [{
+        $set: {
+          quantity: { $add: ['$quantity', quantity] },
+          status: 'available',
+          updatedAt
+        }
+      }],
+      { new: true, updatePipeline: true, ...(session ? { session } : {}) }
+    ).lean();
+    return serializeRecord(updated);
+  }
+  const listing = produceListings.find((entry) =>
+    entry.id === id && ['available', 'sold', 'closed'].includes(entry.status)
+  );
+  if (!listing) return null;
+  listing.quantity += quantity;
+  listing.status = 'available';
+  listing.updatedAt = updatedAt;
+  return listing;
 };
 
 export const updateRecords = async (name, predicate, updates, { session } = {}) => {

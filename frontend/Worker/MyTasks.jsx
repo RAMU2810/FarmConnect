@@ -81,6 +81,21 @@ function MyTasks() {
                   <p><strong>Duration:</strong> {job.duration}</p>
                   <p><strong>Start date:</strong> {new Date(`${job.startDate}T00:00:00`).toLocaleDateString("en-IN")}</p>
                   <p><strong>Description:</strong> {job.description}</p>
+                  {["Accepted", "In Progress", "Completed"].includes(application.status) && (
+                    <div className="worker-task-contact">
+                      {job.farmerContactInformation && (
+                        <p>
+                          <strong>Farmer contact:</strong>{" "}
+                          <a href={`tel:${job.farmerContactInformation}`}>
+                            {job.farmerContactInformation}
+                          </a>
+                        </p>
+                      )}
+                      {application.contactInformation && (
+                        <p><strong>Your contact:</strong> {application.contactInformation}</p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="worker-task-update">

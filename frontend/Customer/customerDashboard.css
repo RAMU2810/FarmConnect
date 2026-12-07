@@ -1,0 +1,62 @@
+.customer-orders-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.customer-orders-heading button {
+  padding: 8px 13px;
+  border: 1px solid #15803d;
+  border-radius: 7px;
+  background: #fff;
+  color: #166534;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.customer-recent-order {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 13px;
+  border: 1px solid #dce8df;
+  border-radius: 9px;
+}
+
+.customer-recent-order p {
+  margin: 5px 0 0;
+  color: #64746a;
+  font-size: 0.9rem;
+}
+
+.customer-order-status {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #f0f3f1;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.customer-order-status.accepted,
+.customer-order-status.delivered {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.customer-order-status.rejected,
+.customer-order-status.cancelled {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+@media (max-width: 520px) {
+  .customer-orders-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

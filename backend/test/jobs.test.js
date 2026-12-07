@@ -9,7 +9,7 @@ process.env.NODE_ENV = 'test';
 
 const { enableInMemoryRepositoryForTests } = await import('../data/repository.js');
 enableInMemoryRepositoryForTests();
-const [{ default: app }, { jobs, users }] = await Promise.all([
+const [{ default: app }, { jobs, users, workers }] = await Promise.all([
   import('../app.js'),
   import('../data/store.js')
 ]);
@@ -56,8 +56,8 @@ const validJob = (overrides = {}) => ({
 
 before(async () => {
   users.push(
-    { id: farmerId, name: 'Test Farmer', role: 'farmer', isVerified: true, isBlocked: false },
-    { id: otherFarmerId, name: 'Other Farmer', role: 'farmer', isVerified: true, isBlocked: false },
+    { id: farmerId, name: 'Test Farmer', mobileNumber: '+91 9888888888', role: 'farmer', isVerified: true, isBlocked: false },
+    { id: otherFarmerId, name: 'Other Farmer', mobileNumber: '+91 9777777777', role: 'farmer', isVerified: true, isBlocked: false },
     {
       id: workerId,
       name: 'Test Worker',
@@ -76,6 +76,10 @@ before(async () => {
       isVerified: true,
       isBlocked: false
     }
+  );
+  workers.push(
+    { id: randomUUID(), userId: workerId, fullName: 'Test Worker', mobileNumber: '+91 9000000000' },
+    { id: randomUUID(), userId: otherWorkerId, fullName: 'Other Worker', mobileNumber: '+91 9111111111' }
   );
   server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
@@ -126,6 +130,7 @@ test('farmers own their jobs and worker applications transition into tasks', asy
   assert.equal(available.status, 200);
   assert.equal(available.data.data.jobs[0].applied, false);
   assert.equal(Object.hasOwn(available.data.data.jobs[0], 'applications'), false);
+  assert.equal(Object.hasOwn(available.data.data.jobs[0], 'contactInformation'), false);
 
   const application = await callApi(`/api/jobs/${job.id}/applications`, {
     method: 'POST',
@@ -162,11 +167,15 @@ test('farmers own their jobs and worker applications transition into tasks', asy
   assert.equal(pendingTasks.data.data.count, 1);
   assert.equal(pendingTasks.data.data.applications[0].job.title, job.title);
   assert.equal(pendingTasks.data.data.applications[0].application.status, 'Pending');
+  assert.equal(pendingTasks.data.data.applications[0].job.farmerContactInformation, '');
 
   const applications = await callApi(`/api/jobs/${job.id}/applications`, {
     token: farmerToken
   });
   assert.equal(applications.data.data.count, 1);
+  assert.equal(applications.data.data.applications[0].contactInformation, '');
+  const farmerJobsBeforeAcceptance = await callApi('/api/jobs/mine', { token: farmerToken });
+  assert.equal(farmerJobsBeforeAcceptance.data.data.jobs[0].applications[0].contactInformation, '');
   const applicationId = applications.data.data.applications[0].id;
   const accepted = await callApi(`/api/jobs/${job.id}/applications/${applicationId}/status`, {
     method: 'PATCH',
@@ -175,6 +184,10 @@ test('farmers own their jobs and worker applications transition into tasks', asy
   });
   assert.equal(accepted.status, 200);
   assert.equal(accepted.data.data.job.status, 'Filled');
+  assert.equal(accepted.data.data.application.contactInformation, '+91 9000000000');
+  assert.equal(applications.data.data.applications[0].contactInformation, '');
+  const acceptedApplications = await callApi(`/api/jobs/${job.id}/applications`, { token: farmerToken });
+  assert.equal(acceptedApplications.data.data.applications[0].contactInformation, '+91 9000000000');
   const assignmentNotifications = await callApi('/api/notifications', { token: workerToken });
   assert.equal(assignmentNotifications.data.data.unreadCount, 1);
   assert.equal(
@@ -185,6 +198,7 @@ test('farmers own their jobs and worker applications transition into tasks', asy
   const tasks = await callApi('/api/jobs/my-applications', { token: workerToken });
   assert.equal(tasks.data.data.count, 1);
   assert.equal(tasks.data.data.applications[0].application.status, 'Accepted');
+  assert.equal(tasks.data.data.applications[0].job.farmerContactInformation, '+91 9888888888');
 
   const started = await callApi(`/api/jobs/${job.id}/applications/${applicationId}/task`, {
     method: 'PATCH',

@@ -33,18 +33,17 @@ function Home() {
     <div className="home-page">
 
       {/* HERO SECTION */}
-      <section className="hero">
+      <section id="home" className="hero">
 
         <div className="hero-content">
 
           <h1>
-            Connecting Farmers, Customers and Workers
+            Connecting Farmers, Customers, Workers and Equipment Owners
           </h1>
 
           <p>
-            Farm Connect is a digital agricultural marketplace
-            that brings farmers, customers, agricultural workers
-            and equipment owners together on one platform.
+            Farm Connect is a digital agricultural marketplace that brings farmers, customers,
+            agricultural workers and equipment owners together on one platform.
           </p>
 
           <div className="hero-buttons">
@@ -61,12 +60,24 @@ function Home() {
 
         </div>
 
-        <div className="hero-image">
+        {/* FARM VIDEO */}
+        <div className="hero-image" aria-hidden="true">
 
-          <img
-            src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1000"
-            alt="Agricultural farmland"
-          />
+          <video
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            className="hero-background-video"
+          >
+            <source
+              src="/videos/bg.mp4.mp4"
+              type="video/mp4"
+            />
+
+            Your browser does not support HTML video.
+          </video>
 
         </div>
 
@@ -74,20 +85,51 @@ function Home() {
 
       {/* ABOUT SECTION */}
       <section id="about" className="about-section">
+        <div className="about-content">
+          <span className="about-eyebrow">Our mission</span>
+          <h2 className="section-title">
+            About FarmConnect
+          </h2>
 
-        <h2 className="section-title">
-          About FarmConnect
-        </h2>
+          <p className="about-lead">
+            One platform for fresh produce, meaningful work and useful agricultural services.
+          </p>
 
-        <p>
-          FarmConnect brings the agricultural community together.
-          It helps farmers sell crops, customers purchase fresh
-          products, workers find agricultural jobs and equipment
-          owners rent their machinery. Our goal is to make
-          agricultural services easily accessible through one
-          simple digital platform.
-        </p>
+          <p className="about-description">
+            FarmConnect brings the agricultural community together.
+            It helps farmers sell crops, customers purchase fresh
+            products, workers find agricultural jobs and equipment
+            owners rent their machinery. Our goal is to make
+            agricultural services easily accessible through one
+            simple digital platform.
+          </p>
 
+          <div className="about-highlights">
+            <article className="about-highlight">
+              <span className="about-highlight-icon" aria-hidden="true">🌾</span>
+              <h3>Fairer market access</h3>
+              <p>
+                Farmers can connect their harvest with customers directly and reach more local markets.
+              </p>
+            </article>
+
+            <article className="about-highlight">
+              <span className="about-highlight-icon" aria-hidden="true">🤝</span>
+              <h3>Local jobs and services</h3>
+              <p>
+                Workers can find agricultural jobs while equipment owners make useful machinery easier to access.
+              </p>
+            </article>
+
+            <article className="about-highlight">
+              <span className="about-highlight-icon" aria-hidden="true">🌱</span>
+              <h3>A stronger community</h3>
+              <p>
+                Customers, farmers and service providers connect through simple digital services.
+              </p>
+            </article>
+          </div>
+        </div>
       </section>
 
       {/* SERVICES SECTION */}
@@ -122,21 +164,6 @@ function Home() {
         </div>
 
       </section>
-
-      {/* FOOTER */}
-      <footer id="contact" className="footer">
-
-        <h2>🌱 FarmConnect</h2>
-
-        <p>
-          Connecting Agriculture, Empowering Farmers.
-        </p>
-
-        <p>
-          © 2026 FarmConnect. All rights reserved.
-        </p>
-
-      </footer>
 
     </div>
   );

@@ -1,5 +1,6 @@
 
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import LanguageSwitcher from "../../localization/LanguageSwitcher";
 import "./admin.css";
 
 function AdminLayout() {
@@ -21,7 +22,7 @@ function AdminLayout() {
   return (
     <div className="admin-layout">
       <aside className="admin-sidebar">
-        <h2>🌱 FarmConnect</h2>
+        <h2><Link className="brand-link" to="/">🌱 FarmConnect</Link></h2>
         <p>Super Admin</p>
 
         <nav>
@@ -40,6 +41,7 @@ function AdminLayout() {
         <header className="admin-header">
           <h2>Super Admin Panel</h2>
           <span>Administrator</span>
+          <LanguageSwitcher />
         </header>
 
         <section className="admin-content">

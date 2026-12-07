@@ -1,6 +1,8 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import LanguageSwitcher from "../../localization/LanguageSwitcher";
 import ProfileDropdown from "../components/ProfileDropdown";
 import NotificationBell from "../components/NotificationBell";
+import RoleSwitcher from "../components/RoleSwitcher";
 import "./equipment.css";
 
 function EquipmentLayout() {
@@ -22,7 +24,7 @@ function EquipmentLayout() {
   return (
     <div className="equipment-layout">
       <aside className="equipment-sidebar">
-        <h2>🚜 FarmConnect</h2>
+        <h2><Link className="brand-link" to="/">🚜 FarmConnect</Link></h2>
         <p>Equipment Marketplace</p>
 
         <nav>
@@ -44,7 +46,9 @@ function EquipmentLayout() {
       <main className="equipment-main">
         <header className="equipment-header">
           <h2>Equipment Marketplace</h2>
+          <LanguageSwitcher />
           <div className="dashboard-header-actions">
+            <RoleSwitcher />
             <NotificationBell />
             {isEquipmentOwner && (
               <ProfileDropdown profilePath="/equipment/profile" onLogout={handleLogout} />

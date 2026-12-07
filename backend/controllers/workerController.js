@@ -13,6 +13,7 @@ import {
 } from '../utils/validation.js';
 import { getDatesForBooking } from '../utils/bookingDates.js';
 import { cleanupListingImage, rejectImageUrl, resolveListingImage } from '../utils/listingImage.js';
+import { normalizePersonName } from '../../shared/nameUtils.js';
 
 const profileFields = [
   'fullName',
@@ -69,7 +70,7 @@ const validateProfile = (body, existing = {}, hasImageUpdate = false) => {
   }
 
   if (Object.hasOwn(body, 'fullName')) {
-    values.fullName = requireString(body.fullName, 'fullName', { max: 100 });
+    values.fullName = normalizePersonName(requireString(body.fullName, 'fullName', { max: 100 }));
   } else if (!existing.fullName) {
     throw badRequest('fullName is required.');
   }
@@ -126,14 +127,43 @@ const validateProfile = (body, existing = {}, hasImageUpdate = false) => {
   return { ...existing, ...values };
 };
 
+export const validateWorkerProfile = (body) => validateProfile(body);
+
+export const createWorkerProfileRecord = async (
+  user,
+  body,
+  { imageUrl = '', imagePublicId = '', session } = {}
+) => {
+  if (await findRecord('workers', (worker) => worker.userId === user.id, { session })) {
+    throw new AppError(409, 'A worker profile already exists for this account.');
+  }
+  const values = validateProfile(body);
+  const worker = {
+    id: user.id,
+    userId: user.id,
+    ...values,
+    imageUrl,
+    imagePublicId,
+    createdAt: new Date().toISOString()
+  };
+  const created = await insertRecord('workers', worker, { session });
+  await updateRecord('users', user.id, {
+    name: worker.fullName,
+    mobileNumber: worker.mobileNumber,
+    location: worker.location,
+    skills: worker.skills
+  }, { session });
+  return publicWorker(created, { includeContactInformation: true });
+};
+
 const findWorker = (id) =>
   findRecord('workers', (worker) => worker.id === id || worker.userId === id);
 
-const publicWorker = (worker) => ({
+const publicWorker = (worker, { includeContactInformation = false } = {}) => ({
   id: worker.id,
   userId: worker.userId,
   fullName: worker.fullName,
-  mobileNumber: worker.mobileNumber,
+  ...(includeContactInformation ? { mobileNumber: worker.mobileNumber } : {}),
   location: worker.location,
   skills: worker.skills,
   profileImageUrl: worker.imageUrl || '',
@@ -147,38 +177,20 @@ const publicWorker = (worker) => ({
 });
 
 export const createWorkerProfile = async (req, res) => {
-  if (await findRecord('workers', (worker) => worker.userId === req.user.id)) {
-    throw new AppError(409, 'A worker profile already exists for this account.');
-  }
   const body = req.body || {};
   rejectImageUrl(body);
-  const values = validateProfile(body);
   const image = await resolveListingImage(req, null, 'farmlink/workers');
-  const worker = {
-    id: req.user.id,
-    userId: req.user.id,
-    ...values,
-    imageUrl: image.imageUrl,
-    imagePublicId: image.imagePublicId,
-    createdAt: new Date().toISOString()
-  };
   let created;
   try {
-    created = await insertRecord('workers', worker);
+    created = await createWorkerProfileRecord(req.user, body, image);
   } catch (error) {
     await cleanupListingImage(image.imagePublicId);
     throw error;
   }
-  await updateRecord('users', req.user.id, {
-    name: worker.fullName,
-    mobileNumber: worker.mobileNumber,
-    location: worker.location,
-    skills: worker.skills
-  });
   return res.status(201).json({
     success: true,
     message: 'Worker profile created successfully.',
-    data: { worker: publicWorker(created) }
+    data: { worker: created }
   });
 };
 
@@ -235,7 +247,7 @@ export const getMyProfile = async (req, res) => {
   return res.json({
     success: true,
     message: 'Worker profile retrieved successfully.',
-    data: { worker: publicWorker(worker) }
+    data: { worker: publicWorker(worker, { includeContactInformation: true }) }
   });
 };
 
@@ -286,7 +298,7 @@ export const updateWorkerProfile = async (req, res) => {
   return res.json({
     success: true,
     message: 'Worker profile updated successfully.',
-    data: { worker: publicWorker(updated) }
+    data: { worker: publicWorker(updated, { includeContactInformation: true }) }
   });
 };
 

@@ -584,7 +584,7 @@ function ManageJobs() {
                     <div className="jobs-application-heading">
                       <div>
                         <h4>{application.workerName}</h4>
-                        <p>{application.contactInformation}</p>
+                        <p>{application.contactInformation || "Contact shared after acceptance"}</p>
                       </div>
                       <span className={statusClass(application.status)}>{application.status}</span>
                     </div>

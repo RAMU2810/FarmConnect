@@ -2,20 +2,9 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { postApi } from "../src/api";
-
-const backendRoles = {
-  farmer: "farmer",
-  customer: "buyer",
-  worker: "worker",
-  equipment: "equipment_owner"
-};
-
-const roleRoutes = {
-  farmer: "/farmer/dashboard",
-  buyer: "/customer/dashboard",
-  worker: "/worker/dashboard",
-  equipment_owner: "/equipment/dashboard"
-};
+import WorkerRoleProfileFields from "../components/WorkerRoleProfileFields";
+import { roleOptions, roleRoutes } from "../roleUtils";
+import { normalizePersonName } from "../../shared/nameUtils.js";
 
 function PasswordRule({ valid, children }) {
   return (
@@ -29,10 +18,20 @@ function PasswordRule({ valid, children }) {
 function Register() {
   const navigate = useNavigate();
 
-  const [role, setRole] = useState("");
+  const [roles, setRoles] = useState([]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [mobileNumber, setMobileNumber] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [workerProfile, setWorkerProfile] = useState({
+    location: "",
+    skills: "",
+    experienceYears: "0",
+    wageType: "daily",
+    wageAmount: "",
+    availableDate: ""
+  });
   const [otp, setOtp] = useState("");
   const [verificationId, setVerificationId] = useState("");
   const [verified, setVerified] = useState(false);
@@ -56,23 +55,57 @@ function Register() {
     special: /[^A-Za-z0-9]/.test(password)
   };
 
-  const handleSendOTP = async () => {
-    if (!role || !name.trim() || !email.trim() || !password) {
-      setStatus({ type: "error", message: "Complete the registration fields before requesting a code." });
-      return;
+  const registrationIsValid = () => {
+    if (!roles.length || !name.trim() || !email.trim() || !mobileNumber.trim() || !password) {
+      setStatus({ type: "error", message: "Complete all account and role fields before requesting a code." });
+      return false;
+    }
+    if (password !== confirmPassword) {
+      setStatus({ type: "error", message: "Passwords do not match." });
+      return false;
     }
     if (!Object.values(rules).every(Boolean)) {
       setStatus({ type: "error", message: "Please satisfy all password requirements first." });
-      return;
+      return false;
     }
+    if (roles.includes("worker") &&
+        (!workerProfile.location.trim() ||
+          !workerProfile.skills.split(",").some((skill) => skill.trim()) ||
+          !workerProfile.wageAmount ||
+          !workerProfile.availableDate)) {
+      setStatus({ type: "error", message: "Complete all Worker profile details before requesting a code." });
+      return false;
+    }
+    return true;
+  };
+
+  const getRegistrationPayload = () => ({
+    name: normalizePersonName(name),
+    email: email.trim(),
+    mobileNumber: mobileNumber.trim(),
+    password,
+    roles,
+    ...(roles.includes("worker")
+      ? {
+          workerProfile: {
+            fullName: normalizePersonName(name),
+            mobileNumber: mobileNumber.trim(),
+            location: workerProfile.location.trim(),
+            skills: workerProfile.skills.split(",").map((skill) => skill.trim()).filter(Boolean),
+            experienceYears: Number(workerProfile.experienceYears),
+            wageType: workerProfile.wageType,
+            wageAmount: Number(workerProfile.wageAmount),
+            availableDates: workerProfile.availableDate ? [workerProfile.availableDate] : []
+          }
+        }
+      : {})
+  });
+
+  const handleSendOTP = async () => {
+    if (!registrationIsValid()) return;
 
     try {
-      const result = await postApi("/auth/register", {
-        name: name.trim(),
-        email: email.trim(),
-        password,
-        role: backendRoles[role]
-      });
+      const result = await postApi("/auth/register", getRegistrationPayload());
       setVerificationId(result.data.verificationId);
       setVerified(false);
       setOtp("");
@@ -109,7 +142,7 @@ function Register() {
     try {
       const result = await postApi("/auth/register/verify", { verificationId, otp });
       const { user, token } = result.data;
-      const dashboard = roleRoutes[user.role];
+      const dashboard = roleRoutes[user.activeRole || user.role];
       if (!dashboard) {
         setStatus({ type: "error", message: "Your account role does not have a dashboard." });
         return;
@@ -128,10 +161,7 @@ function Register() {
   const handleRegister = (e) => {
     e.preventDefault();
 
-    if (!role || !name.trim() || !email.trim() || !password) {
-      setStatus({ type: "error", message: "Please fill all fields." });
-      return;
-    }
+    if (!registrationIsValid()) return;
 
     if (!verified) {
       setStatus({ type: "error", message: "Please verify your email before registering." });
@@ -144,15 +174,26 @@ function Register() {
     }
 
     setStatus({ type: "success", message: "Registration successful. Opening your dashboard..." });
-    navigate(roleRoutes[backendRoles[role]], { replace: true });
+    const activeRole = roles[0];
+    navigate(roleRoutes[activeRole], { replace: true });
+  };
+
+  const toggleRole = (role) => {
+    setRoles((current) => current.includes(role)
+      ? current.filter((value) => value !== role)
+      : [...current, role]);
+  };
+
+  const handleWorkerProfileChange = (field, value) => {
+    setWorkerProfile((current) => ({ ...current, [field]: value }));
   };
 
   return (
     <div className="auth-page">
-      <div className="auth-card">
+      <div className="auth-card register-card">
 
         <h1 className="auth-logo">
-          🌱 FarmConnect
+          <Link to="/">🌱 FarmConnect</Link>
         </h1>
 
         <h2 className="auth-heading">
@@ -163,23 +204,31 @@ function Register() {
           Register to get started
         </p>
 
-        <form onSubmit={handleRegister}>
+        <form className="compact-form" onSubmit={handleRegister}>
 
           <div className="form-group">
-            <label>Select Your Role</label>
-
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              disabled={Boolean(verificationId)}
-              required
-            >
-              <option value="">Choose your role</option>
-              <option value="farmer">Farmer</option>
-              <option value="customer">Customer</option>
-              <option value="worker">Worker</option>
-              <option value="equipment">Equipment Owner</option>
-            </select>
+            <label>Select Your Roles</label>
+            <div className="registration-role-list">
+              {roleOptions.map(({ value, label, description }) => (
+                <label
+                  className={roles.includes(value)
+                    ? "registration-role-option is-selected"
+                    : "registration-role-option"}
+                  key={value}
+                >
+                  <input
+                    type="checkbox"
+                    checked={roles.includes(value)}
+                    onChange={() => toggleRole(value)}
+                    disabled={Boolean(verificationId)}
+                  />
+                  <span>
+                    <strong>{label}</strong>
+                    <small>{description}</small>
+                  </span>
+                </label>
+              ))}
+            </div>
           </div>
 
           <div className="form-group">
@@ -190,10 +239,33 @@ function Register() {
               placeholder="Enter your name"
               value={name}
               onChange={(e) => setName(e.target.value)}
+              onBlur={() => setName((current) => normalizePersonName(current))}
               disabled={Boolean(verificationId)}
               required
             />
           </div>
+
+          <div className="form-group">
+            <label htmlFor="register-mobile-number">Phone Number</label>
+            <input
+              id="register-mobile-number"
+              type="tel"
+              placeholder="Enter your phone number"
+              value={mobileNumber}
+              onChange={(e) => setMobileNumber(e.target.value)}
+              disabled={Boolean(verificationId)}
+              maxLength={25}
+              required
+            />
+          </div>
+
+          {roles.includes("worker") && (
+            <WorkerRoleProfileFields
+              value={workerProfile}
+              onChange={handleWorkerProfileChange}
+              disabled={Boolean(verificationId)}
+            />
+          )}
 
           <div className="form-group">
             <label>Email Address</label>
@@ -311,6 +383,19 @@ function Register() {
 
               </div>
             )}
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="register-confirm-password">Confirm Password</label>
+            <input
+              id="register-confirm-password"
+              type="password"
+              placeholder="Confirm your password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              disabled={Boolean(verificationId)}
+              required
+            />
           </div>
 
           <button type="submit" className="auth-submit">

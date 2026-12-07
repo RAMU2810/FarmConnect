@@ -1,37 +1,102 @@
 
+/* ==============================
+   OTP SEND BUTTON
+================================ */
+
 .otp-send {
   margin-top: 10px;
   padding: 9px 18px;
-  background: #e8f5ec;
+  background-color: #e8f5ec;
   color: #168344;
   border: 1px solid #168344;
   border-radius: 7px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
+  transition: all 0.3s ease;
 }
 
 .otp-send:hover {
-  background: #d3ebda;
+  background-color: #d3ebda;
+  color: #0d6031;
 }
+
+.otp-send:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+
+/* ==============================
+   OTP VERIFY BUTTON
+================================ */
 
 .otp-verify {
   margin-top: 10px;
   padding: 9px 18px;
-  background: #168344;
-  color: white;
-  border: none;
+  background-color: #168344;
+  color: #ffffff;
+  border: 1px solid #168344;
   border-radius: 7px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
+  transition: all 0.3s ease;
 }
 
 .otp-verify:hover {
-  background: #0d6031;
+  background-color: #0d6031;
+  border-color: #0d6031;
 }
+
+.otp-verify:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+
+/* ==============================
+   VERIFIED SUCCESS MESSAGE
+================================ */
 
 .verified-message {
   color: #168344;
   font-size: 14px;
   font-weight: 600;
+  margin-top: 10px;
   margin-bottom: 15px;
+}
+
+
+/* ==============================
+   OTP INPUT FIELD
+================================ */
+
+.otp-input {
+  width: 100%;
+  padding: 11px 12px;
+  margin-top: 10px;
+  border: 1px solid #cccccc;
+  border-radius: 7px;
+  font-size: 15px;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.3s ease;
+}
+
+.otp-input:focus {
+  border-color: #168344;
+  box-shadow: 0 0 4px rgba(22, 131, 68, 0.2);
+}
+
+
+/* ==============================
+   OTP ERROR MESSAGE
+================================ */
+
+.otp-error {
+  color: #dc2626;
+  font-size: 13px;
+  margin-top: 8px;
+  font-weight: 500;
 }

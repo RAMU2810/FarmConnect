@@ -93,8 +93,8 @@ function MyProducts() {
                 <span className="category-tag">{item.category}</span>
                 <h3>{item.name}</h3>
                 <p>{item.description}</p>
-                <p>
-                  Quantity: {item.quantity} {item.unit}
+                <p className="farmer-product-quantity">
+                  Available quantity: <strong>{item.quantity} {item.unit}</strong>
                 </p>
                 <h3 className="product-price">₹{item.price}</h3>
 

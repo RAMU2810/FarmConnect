@@ -274,6 +274,32 @@
   margin: 8px 0;
 }
 
+.product-card-content .farmer-product-quantity {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: #e8f4e9;
+  color: #174d2b;
+}
+
+.farmer-product-quantity strong {
+  font-weight: 700;
+}
+
+.orders-delivered-at {
+  display: block;
+  margin-top: 5px;
+  color: #50705a;
+  font-size: 12px;
+}
+
+.order-contact-details {
+  display: block;
+  margin-top: 5px;
+  color: #174d2b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .category-tag {
   color: #24743b;
   background: #e8f4e9;
@@ -457,6 +483,7 @@
 }
 
 .farmer-welcome-banner h1 {
+  color: #fff;
   font-size: 27px;
   margin: 12px 0;
 }

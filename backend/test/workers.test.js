@@ -107,12 +107,17 @@ test('worker profiles, directory permissions, and farmer job requests', async ()
   assert.equal(directory.data.data.count, 1);
   assert.equal(directory.data.data.workers[0].id, workerId);
   assert.equal(directory.data.data.workers[0].isAvailable, true);
+  assert.equal(Object.hasOwn(directory.data.data.workers[0], 'mobileNumber'), false);
   assert.equal((await callApi('/api/workers?minWage=900&maxWage=800', {
     token: farmerToken
   })).status, 400);
   assert.equal((await callApi('/api/workers', { token: buyerToken })).status, 403);
-  assert.equal((await callApi(`/api/workers/${workerId}`, { token: farmerToken })).status, 200);
-  assert.equal((await callApi('/api/workers/my-profile', { token: workerToken })).status, 200);
+  const publicWorker = await callApi(`/api/workers/${workerId}`, { token: farmerToken });
+  assert.equal(publicWorker.status, 200);
+  assert.equal(Object.hasOwn(publicWorker.data.data.worker, 'mobileNumber'), false);
+  const myWorkerProfile = await callApi('/api/workers/my-profile', { token: workerToken });
+  assert.equal(myWorkerProfile.status, 200);
+  assert.equal(myWorkerProfile.data.data.worker.mobileNumber, '+91 9876543210');
 
   const forbiddenUpdate = await callApi(`/api/workers/${workerId}`, {
     method: 'PUT',

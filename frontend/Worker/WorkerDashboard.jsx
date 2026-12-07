@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getApi } from "../src/api";
+import { getWelcomeGreeting, useAuthenticatedUser } from "../authenticatedUser";
+import BookingRequests from "../components/BookingRequests";
 import "./worker.css";
 
 function WorkerDashboard() {
   const navigate = useNavigate();
+  const user = useAuthenticatedUser();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -63,7 +66,7 @@ function WorkerDashboard() {
   return (
     <div className="worker-page">
       <section className="worker-welcome">
-        <h1>Welcome, Worker! 👋</h1>
+        <h1>{getWelcomeGreeting(user)}</h1>
         <p>Find farming jobs and manage your assigned tasks.</p>
 
         <button onClick={() => navigate("/worker/jobs")}>
@@ -119,6 +122,7 @@ function WorkerDashboard() {
           </button>
         </div>
       </section>
+      <BookingRequests serviceType="WORKER" title="Farmer Work Requests" />
     </div>
   );
 }
